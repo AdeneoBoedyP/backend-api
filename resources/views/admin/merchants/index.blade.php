@@ -1,80 +1,137 @@
 @extends('admin.layouts.app')
 
-@section('title', 'Merchants')
+@section('title', 'Merchants Management')
 
 @section('content')
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="mb-0">Merchants</h2>
+<!-- Header Section -->
+<div class="mb-4">
+    <h2 class="mb-1 fw-bold text-slate-800">Merchants Management</h2>
+    <p class="text-muted mb-0">Manage merchant businesses registered in the platform</p>
 </div>
 
-<div class="card shadow-sm">
-    <div class="card-body">
-        <form method="GET" action="{{ route('admin.merchants.index') }}" class="row g-2 mb-3">
-            <div class="col-md-5">
-                <input
-                    type="text"
-                    name="search"
-                    value="{{ $search }}"
-                    class="form-control"
-                    placeholder="Search by business name or email"
-                >
+<!-- Total Merchants Summary Card -->
+<div class="row mb-4">
+    <div class="col-12 col-md-4">
+        <div class="user-summary-card">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted fw-semibold mb-1" style="font-size: 0.85rem; letter-spacing: 0.5px; text-transform: uppercase;">
+                        Total Merchants
+                    </div>
+                    <div class="h3 fw-bold mb-0" style="color: #2563eb;">
+                        {{ number_format($merchants->total()) }}
+                    </div>
+                </div>
+                <div class="user-summary-icon-wrapper" style="background: #eff6ff; color: #2563eb; width: 56px; height: 56px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem;">
+                    <i class="bi bi-shop"></i>
+                </div>
             </div>
-            <div class="col-md-auto">
-                <button type="submit" class="btn btn-success">Search</button>
+        </div>
+    </div>
+</div>
+
+<!-- Search Section -->
+<div class="card filter-card mb-4">
+    <div class="card-body p-3.5">
+        <form method="GET" action="{{ route('admin.merchants.index') }}" class="row g-3 align-items-center">
+            <div class="col-12 col-md-8 col-lg-9">
+                <div class="search-input-wrapper">
+                    <span class="search-input-icon">
+                        <i class="bi bi-search"></i>
+                    </span>
+                    <input
+                        type="text"
+                        name="search"
+                        value="{{ $search }}"
+                        class="form-control filter-search-input shadow-none w-100"
+                        placeholder="Search by business name or email"
+                    >
+                </div>
             </div>
-            @if ($search)
-                <div class="col-md-auto">
-                    <a href="{{ route('admin.merchants.index') }}" class="btn btn-outline-secondary">
+            <div class="col-12 col-md-4 col-lg-3 d-flex gap-2">
+                <button type="submit" class="btn btn-search flex-grow-1">
+                    <i class="bi bi-search me-1.5"></i>Search
+                </button>
+                @if ($search)
+                    <a href="{{ route('admin.merchants.index') }}" class="btn btn-reset">
                         Reset
                     </a>
-                </div>
-            @endif
+                @endif
+            </div>
         </form>
+    </div>
+</div>
 
+<!-- Table Container -->
+<div class="dashboard-table-card mb-4">
+    <div class="dashboard-table-header">
+        <div>
+            <h5><i class="bi bi-shop me-2 text-primary"></i>Merchants List</h5>
+            <small>Overview of all registered platform merchants</small>
+        </div>
+    </div>
+    <div class="dashboard-table-body">
         <div class="table-responsive">
-            <table class="table table-bordered table-hover align-middle mb-0">
-                <thead class="table-light">
+            <table class="table modern-table align-middle mb-0">
+                <thead>
                     <tr>
-                        <th>Business Name</th>
-                        <th>Merchant Type</th>
-                        <th>Email</th>
+                        <th>Business</th>
+                        <th>Type</th>
+                        <th>Owner</th>
                         <th>Phone</th>
-                        <th>Total Products</th>
-                        <th>Total Orders</th>
-                        <th>Average Rating</th>
-                        <th>Created At</th>
-                        <th class="text-center">Action</th>
+                        <th>Products</th>
+                        <th>Revenue</th>
+                        <th class="text-center" style="width: 150px;">Action</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse ($merchants as $merchant)
+                        @php
+                            $type = strtolower($merchant->merchant_type ?? '');
+                            $typeClass = match($type) {
+                                'cafe' => 'badge-type-cafe',
+                                'laundry' => 'badge-type-laundry',
+                                'catering' => 'badge-type-catering',
+                                default => 'bg-secondary text-white',
+                            };
+                            
+                            $revenue = \Illuminate\Support\Facades\DB::table('orders')
+                                ->where('merchant_id', $merchant->id)
+                                ->sum('total_harga');
+                        @endphp
                         <tr>
-                            <td>{{ $merchant->business_name }}</td>
+                            <td class="fw-semibold text-slate-700">{{ $merchant->business_name }}</td>
                             <td>
-                                <span class="badge text-bg-success">
-                                    {{ $merchant->merchant_type ? ucfirst($merchant->merchant_type) : '-' }}
+                                <span class="badge {{ $typeClass }}">
+                                    {{ ucfirst($merchant->merchant_type ?? '-') }}
                                 </span>
                             </td>
-                            <td>{{ $merchant->email }}</td>
+                            <td class="text-muted">{{ $merchant->display_name ?? '-' }}</td>
                             <td>{{ $merchant->phone ?? '-' }}</td>
                             <td>{{ $merchant->total_products }}</td>
-                            <td>{{ $merchant->total_orders }}</td>
-                            <td>{{ $merchant->average_rating ? number_format($merchant->average_rating, 1) : '-' }}</td>
-                            <td>{{ $merchant->created_at ? \Carbon\Carbon::parse($merchant->created_at)->format('d M Y H:i') : '-' }}</td>
+                            <td>
+                                <span class="fw-bold">Rp {{ number_format($revenue, 0, ',', '.') }}</span>
+                            </td>
                             <td class="text-center">
                                 <a
                                     href="{{ route('admin.merchants.show', $merchant->id) }}"
-                                    class="btn btn-sm btn-outline-success"
+                                    class="btn-action-view"
                                 >
-                                    Detail
+                                    <i class="bi bi-eye"></i> View Detail
                                 </a>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="9" class="text-center text-muted py-4">
-                                No merchants found.
+                            <td colspan="7" class="text-center py-5">
+                                <div class="d-flex flex-column align-items-center justify-content-center py-4">
+                                    <div class="empty-state-icon mb-3">
+                                        <i class="bi bi-shop"></i>
+                                    </div>
+                                    <h5 class="fw-bold mb-1" style="color: #475569;">No merchants found.</h5>
+                                    <p class="text-muted mb-0" style="font-size: 0.9rem;">We couldn't find any merchants matching your query.</p>
+                                </div>
                             </td>
                         </tr>
                     @endforelse
@@ -82,8 +139,14 @@
             </table>
         </div>
 
-        <div class="mt-3">
-            {{ $merchants->links('pagination::bootstrap-5') }}
+        <!-- Pagination Section -->
+        <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center gap-3 mt-4">
+            <div class="text-muted" style="font-size: 0.9rem;">
+                Showing {{ $merchants->firstItem() ?? 0 }} to {{ $merchants->lastItem() ?? 0 }} of {{ $merchants->total() }} merchants
+            </div>
+            <div>
+                {{ $merchants->links('pagination::bootstrap-5') }}
+            </div>
         </div>
     </div>
 </div>

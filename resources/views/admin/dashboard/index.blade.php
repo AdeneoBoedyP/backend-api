@@ -69,7 +69,7 @@
         <h2 class="mb-0">Dashboard Admin</h2>
     </div>
 
-    <div class="row g-4 mb-5">
+    <div class="row g-3 mb-4">
 
         @foreach ($statCards as $card)
 
@@ -77,20 +77,17 @@
 
                 <div class="stat-card {{ $card['class'] }}">
 
-                    <div class="stat-icon">
-                        <i class="bi {{ $card['icon'] }}"></i>
+                    <div class="stat-header">
+                        <span class="stat-icon">
+                            <i class="bi {{ $card['icon'] }}"></i>
+                        </span>
+                        <span class="stat-title">
+                            {{ $card['label'] }}
+                        </span>
                     </div>
 
-                    <div class="stat-content">
-
-                        <div class="stat-title">
-                            {{ $card['label'] }}
-                        </div>
-
-                        <div class="stat-value">
-                            {{ $card['value'] }}
-                        </div>
-
+                    <div class="stat-value">
+                        {{ $card['value'] }}
                     </div>
 
                 </div>
@@ -154,6 +151,24 @@
     </div>
 
     @php
+        $revValues = $monthlyRevenue['values'] ?? [];
+        $revLabels = $monthlyRevenue['labels'] ?? [];
+        $revCount = count($revValues);
+
+        $prevRevVal = $revCount > 1 ? $revValues[$revCount - 2] : 0;
+        $currRevVal = $revCount > 0 ? $revValues[$revCount - 1] : 0;
+        $prevRevLabel = $revCount > 1 ? $revLabels[$revCount - 2] : 'Previous Month';
+        $currRevLabel = $revCount > 0 ? $revLabels[$revCount - 1] : 'Current Month';
+
+        $regValues = $monthlyRegistrations['values'] ?? [];
+        $regLabels = $monthlyRegistrations['labels'] ?? [];
+        $regCount = count($regValues);
+
+        $prevRegVal = $regCount > 1 ? $regValues[$regCount - 2] : 0;
+        $currRegVal = $regCount > 0 ? $regValues[$regCount - 1] : 0;
+        $prevRegLabel = $regCount > 1 ? $regLabels[$regCount - 2] : 'Previous Month';
+        $currRegLabel = $regCount > 0 ? $regLabels[$regCount - 1] : 'Current Month';
+
         $revenueGrowth = $analyticsInsights['revenueGrowth']['percentage'] ?? 0;
         $registrationGrowth = $analyticsInsights['registrationGrowth']['percentage'] ?? 0;
     @endphp
@@ -166,20 +181,16 @@
 
                 <div class="analytics-insight-content">
 
-                    <span>Revenue Growth</span>
+                    <span class="analytics-insight-title">Revenue Growth</span>
 
-                    <h3>
-                        {{ $revenueGrowth >= 0 ? '+' : '' }}{{ number_format($revenueGrowth, 2) }}%
+                    <h3 class="analytics-insight-value">
+                        {{ number_format(abs($revenueGrowth), 2, '.', '') }}%
                     </h3>
 
-                    <small>
+                    <span class="analytics-insight-subtitle">
                         Latest month vs previous month
-                    </small>
+                    </span>
 
-                </div>
-
-                <div class="analytics-insight-icon">
-                    <i class="bi bi-graph-up-arrow"></i>
                 </div>
 
             </div>
@@ -192,20 +203,16 @@
 
                 <div class="analytics-insight-content">
 
-                    <span>Registration Growth</span>
+                    <span class="analytics-insight-title">Registration Change</span>
 
-                    <h3>
-                        {{ $registrationGrowth >= 0 ? '+' : '' }}{{ number_format($registrationGrowth, 2) }}%
+                    <h3 class="analytics-insight-value">
+                        {{ number_format(abs($registrationGrowth), 2, '.', '') }}%
                     </h3>
 
-                    <small>
+                    <span class="analytics-insight-subtitle">
                         Latest month vs previous month
-                    </small>
+                    </span>
 
-                </div>
-
-                <div class="analytics-insight-icon">
-                    <i class="bi bi-people-fill"></i>
                 </div>
 
             </div>
@@ -216,50 +223,146 @@
 
     <div class="row g-4 mb-5">
 
+        {{-- Revenue Analytics Card --}}
         <div class="col-12 col-xl-6">
 
             <div class="dashboard-table-card h-100">
 
-                <div class="dashboard-table-header">
+                <div class="p-4">
 
-                    <div>
-
-                        <h5>
-                            <i class="bi bi-graph-up"></i>
-                            Revenue Trend
-                        </h5>
-
+                    <div class="d-flex justify-content-between align-items-start mb-4">
+                        <div>
+                            <div class="analytics-card-title mb-2">
+                                <i class="bi bi-wallet2 text-primary me-2"></i>Revenue Analytics
+                            </div>
+                            <div class="analytics-card-value mt-3">
+                                Rp {{ number_format($currRevVal, 0, ',', '.') }}
+                            </div>
+                            <div class="text-muted fs-7 mt-1">Current Month ({{ $currRevLabel }})</div>
+                        </div>
+                        <div class="text-end">
+                            @if ($revenueGrowth >= 0)
+                                <div class="analytics-growth-badge growth-positive">
+                                    ↗ +{{ number_format($revenueGrowth, 0) }}%
+                                </div>
+                            @else
+                                <div class="analytics-growth-badge growth-negative">
+                                    ↘ {{ number_format($revenueGrowth, 0) }}%
+                                </div>
+                            @endif
+                            <div class="text-muted fs-7 mt-1">vs. Last Month</div>
+                        </div>
                     </div>
 
-                </div>
+                    <!-- Comparison Details -->
+                    <div class="analytics-comparison-section mt-4 pt-3 border-top">
+                        <div class="d-flex justify-content-between fs-7 text-muted mb-3">
+                            <span>Previous: Rp {{ number_format($prevRevVal, 0, ',', '.') }} ({{ $prevRevLabel }})</span>
+                            <span>Current: Rp {{ number_format($currRevVal, 0, ',', '.') }} ({{ $currRevLabel }})</span>
+                        </div>
 
-                <div class="dashboard-table-body">
-                    <canvas id="revenueChart" height="120"></canvas>
+                        <!-- Progress Bars -->
+                        @php
+                            $maxRevenue = max($prevRevVal, $currRevVal, 1);
+                            $prevRevenuePct = ($prevRevVal / $maxRevenue) * 100;
+                            $currRevenuePct = ($currRevVal / $maxRevenue) * 100;
+                        @endphp
+
+                        <div class="comparison-bar-group mt-3">
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between fs-8 text-muted mb-1">
+                                    <span>{{ $prevRevLabel }}</span>
+                                    <span>{{ number_format($prevRevenuePct, 0) }}%</span>
+                                </div>
+                                <div class="progress-track">
+                                    <div class="progress-fill-prev" style="width: {{ $prevRevenuePct }}%"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="d-flex justify-content-between fs-8 text-muted mb-1">
+                                    <span>{{ $currRevLabel }}</span>
+                                    <span>{{ number_format($currRevenuePct, 0) }}%</span>
+                                </div>
+                                <div class="progress-track">
+                                    <div class="progress-fill-curr" style="width: {{ $currRevenuePct }}%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                 </div>
 
             </div>
 
         </div>
 
+        {{-- Registration Analytics Card --}}
         <div class="col-12 col-xl-6">
 
             <div class="dashboard-table-card h-100">
 
-                <div class="dashboard-table-header">
+                <div class="p-4">
 
-                    <div>
-
-                        <h5>
-                            <i class="bi bi-bar-chart"></i>
-                            Registration Trend
-                        </h5>
-
+                    <div class="d-flex justify-content-between align-items-start mb-4">
+                        <div>
+                            <div class="analytics-card-title mb-2">
+                                <i class="bi bi-person-plus text-primary me-2"></i>Registration Analytics
+                            </div>
+                            <div class="analytics-card-value mt-3">
+                                {{ number_format($currRegVal) }}
+                            </div>
+                            <div class="text-muted fs-7 mt-1">Current Month ({{ $currRegLabel }})</div>
+                        </div>
+                        <div class="text-end">
+                            @if ($registrationGrowth >= 0)
+                                <div class="analytics-growth-badge growth-positive">
+                                    ↗ +{{ number_format($registrationGrowth, 0) }}%
+                                </div>
+                            @else
+                                <div class="analytics-growth-badge growth-negative">
+                                    ↘ {{ number_format($registrationGrowth, 0) }}%
+                                </div>
+                            @endif
+                            <div class="text-muted fs-7 mt-1">vs. Last Month</div>
+                        </div>
                     </div>
 
-                </div>
+                    <!-- Comparison Details -->
+                    <div class="analytics-comparison-section mt-4 pt-3 border-top">
+                        <div class="d-flex justify-content-between fs-7 text-muted mb-3">
+                            <span>Previous: {{ number_format($prevRegVal) }} ({{ $prevRegLabel }})</span>
+                            <span>Current: {{ number_format($currRegVal) }} ({{ $currRegLabel }})</span>
+                        </div>
 
-                <div class="dashboard-table-body">
-                    <canvas id="registrationChart" height="120"></canvas>
+                        <!-- Progress Bars -->
+                        @php
+                            $maxRegistration = max($prevRegVal, $currRegVal, 1);
+                            $prevRegPct = ($prevRegVal / $maxRegistration) * 100;
+                            $currRegPct = ($currRegVal / $maxRegistration) * 100;
+                        @endphp
+
+                        <div class="comparison-bar-group mt-3">
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between fs-8 text-muted mb-1">
+                                    <span>{{ $prevRegLabel }}</span>
+                                    <span>{{ number_format($prevRegPct, 0) }}%</span>
+                                </div>
+                                <div class="progress-track">
+                                    <div class="progress-fill-prev" style="width: {{ $prevRegPct }}%"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="d-flex justify-content-between fs-8 text-muted mb-1">
+                                    <span>{{ $currRegLabel }}</span>
+                                    <span>{{ number_format($currRegPct, 0) }}%</span>
+                                </div>
+                                <div class="progress-track">
+                                    <div class="progress-fill-curr" style="width: {{ $currRegPct }}%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                 </div>
 
             </div>
@@ -604,85 +707,4 @@
 
 @endsection
 
-@push('scripts')
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script>
-        const monthlyRevenue = @json($monthlyRevenue);
-        const monthlyRegistrations = @json($monthlyRegistrations);
 
-        const revenueChart = new Chart(
-            document.getElementById('revenueChart'),
-            {
-                type: 'line',
-                data: {
-                    labels: monthlyRevenue.labels,
-                    datasets: [
-                        {
-                            label: 'Revenue',
-                            data: monthlyRevenue.values,
-                            borderColor: '#2563eb',
-                            backgroundColor: 'rgba(37, 99, 235, .14)',
-                            borderWidth: 3,
-                            tension: .4,
-                            fill: true,
-                            pointBackgroundColor: '#2563eb',
-                            pointBorderColor: '#ffffff',
-                            pointBorderWidth: 2,
-                        },
-                    ],
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: true,
-                    plugins: {
-                        legend: {
-                            display: false,
-                        },
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                        },
-                    },
-                },
-            }
-        );
-
-        const registrationChart = new Chart(
-            document.getElementById('registrationChart'),
-            {
-                type: 'bar',
-                data: {
-                    labels: monthlyRegistrations.labels,
-                    datasets: [
-                        {
-                            label: 'Registrations',
-                            data: monthlyRegistrations.values,
-                            backgroundColor: '#60a5fa',
-                            borderColor: '#2563eb',
-                            borderWidth: 1,
-                            borderRadius: 8,
-                        },
-                    ],
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: true,
-                    plugins: {
-                        legend: {
-                            display: false,
-                        },
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            ticks: {
-                                precision: 0,
-                            },
-                        },
-                    },
-                },
-            }
-        );
-    </script>
-@endpush
