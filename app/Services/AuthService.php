@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class AuthService
@@ -24,6 +25,7 @@ class AuthService
             'longitude' => $data['longitude'] ?? null,
             'photo_url' => $data['photo_url'] ?? null,
             'role' => $data['role'] ?? 'user',
+            'merchant_type' => $data['merchant_type'] ?? null,
         ]);
 
         return [
@@ -49,6 +51,40 @@ class AuthService
         return [
             'user' => $user,
             'token' => $this->createToken($user, $credentials['device_name'] ?? null),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{user: User, token: string}
+     */
+    public function loginWithGoogle(array $data): array
+    {
+        $user = User::firstOrCreate(
+            ['email' => $data['email']],
+            [
+                'display_name' => $data['display_name'],
+                'password' => Hash::make(Str::random(32)),
+                'phone' => null,
+                'photo_url' => $data['photo_url'] ?? null,
+                'role' => 'user',
+            ],
+        );
+
+        $updates = [];
+        if (! empty($data['display_name']) && $user->display_name !== $data['display_name']) {
+            $updates['display_name'] = $data['display_name'];
+        }
+        if (! empty($data['photo_url']) && $user->photo_url !== $data['photo_url']) {
+            $updates['photo_url'] = $data['photo_url'];
+        }
+        if ($updates !== []) {
+            $user->forceFill($updates)->save();
+        }
+
+        return [
+            'user' => $user,
+            'token' => $this->createToken($user, $data['device_name'] ?? null),
         ];
     }
 

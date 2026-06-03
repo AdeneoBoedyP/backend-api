@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CateringPackageCategoryController;
 use App\Http\Controllers\Api\CateringSubscriberController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\LegacyApiController;
 use App\Http\Controllers\Api\MerchantController;
 use App\Http\Controllers\Api\MerchantDashboardController;
 use App\Http\Controllers\Api\MerchantLaundryEstimateController;
@@ -31,19 +32,31 @@ use App\Http\Controllers\Api\UserRatingController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('midtrans/webhook', [OrderController::class, 'midtransWebhook']);
+Route::post('midtrans_notification', [OrderController::class, 'midtransWebhook']);
 Route::get('kos-listings', [PublicKosListingController::class, 'index']);
 Route::get('kos-listings/{id}', [PublicKosListingController::class, 'show']);
+Route::get('kos_listings_public', [PublicKosListingController::class, 'index']);
+Route::get('kos_listings_public/{id}', [PublicKosListingController::class, 'show']);
 Route::get('laundry-places', [PublicLaundryPlaceController::class, 'index']);
+Route::get('laundry_places', [PublicLaundryPlaceController::class, 'index']);
 
 Route::prefix('auth')->group(function (): void {
     Route::post('register', [AuthController::class, 'register']);
     Route::post('login', [AuthController::class, 'login']);
+    Route::post('login-google', [AuthController::class, 'loginGoogle']);
 
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('me', [AuthController::class, 'me']);
         Route::post('logout', [AuthController::class, 'logout']);
     });
 });
+
+Route::post('register', [AuthController::class, 'register']);
+Route::post('login', [AuthController::class, 'login']);
+Route::post('login-google', [AuthController::class, 'loginGoogle']);
+Route::post('login_google', [AuthController::class, 'loginGoogle']);
+Route::post('forgot-password', [LegacyApiController::class, 'accepted']);
+Route::post('reset-password', [LegacyApiController::class, 'accepted']);
 
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::prefix('merchant')->group(function (): void {
@@ -108,22 +121,38 @@ Route::middleware('auth:sanctum')->group(function (): void {
     });
 
     Route::get('dashboard', [DashboardController::class, 'show']);
+    Route::get('user_dashboard', [DashboardController::class, 'show']);
     Route::get('merchants', [MerchantController::class, 'index']);
+    Route::get('user_merchants', [MerchantController::class, 'index']);
     Route::get('notifications', [NotificationController::class, 'index']);
     Route::put('notifications/read', [NotificationController::class, 'read']);
     Route::put('notifications/read-all', [NotificationController::class, 'readAll']);
+    Route::get('user_notifications', [NotificationController::class, 'index']);
+    Route::put('user_notifications', [LegacyApiController::class, 'readUserNotification']);
     Route::get('user/billings', [UserBillingController::class, 'index']);
     Route::put('user/billings', [UserBillingController::class, 'update']);
+    Route::get('user_billings', [UserBillingController::class, 'index']);
+    Route::put('user_billings', [UserBillingController::class, 'update']);
     Route::get('user/favorite-merchants', [UserFavoriteMerchantController::class, 'index']);
     Route::post('user/favorite-merchants', [UserFavoriteMerchantController::class, 'store']);
     Route::delete('user/favorite-merchants', [UserFavoriteMerchantController::class, 'destroy']);
+    Route::get('user_favorite_merchants', [UserFavoriteMerchantController::class, 'index']);
+    Route::post('user_favorite_merchants', [UserFavoriteMerchantController::class, 'store']);
+    Route::delete('user_favorite_merchants', [UserFavoriteMerchantController::class, 'destroy']);
     Route::get('user/ratings', [UserRatingController::class, 'show']);
     Route::post('user/ratings', [UserRatingController::class, 'store']);
     Route::put('user/ratings', [UserRatingController::class, 'update']);
     Route::delete('user/ratings', [UserRatingController::class, 'destroy']);
+    Route::get('user_ratings', [UserRatingController::class, 'show']);
+    Route::post('user_ratings', [UserRatingController::class, 'store']);
+    Route::put('user_ratings', [UserRatingController::class, 'update']);
+    Route::delete('user_ratings', [UserRatingController::class, 'destroy']);
     Route::get('user/transaction-receipts', [TransactionReceiptController::class, 'show']);
     Route::post('user/transaction-receipts', [TransactionReceiptController::class, 'store']);
+    Route::get('transaction_receipts', [TransactionReceiptController::class, 'show']);
+    Route::post('transaction_receipts', [TransactionReceiptController::class, 'store']);
     Route::get('user/catering-subscribers', [CateringSubscriberController::class, 'index']);
+    Route::get('catering_subscribers', [CateringSubscriberController::class, 'index']);
     Route::get('orders', [OrderController::class, 'index']);
     Route::post('orders', [OrderController::class, 'store']);
     Route::get('orders/{id}', [OrderController::class, 'show']);
@@ -131,8 +160,60 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::put('orders/{id}/confirm-payment', [OrderController::class, 'confirmPayment']);
     Route::put('orders/{id}/cancel-subscription', [OrderController::class, 'cancelSubscription']);
     Route::post('midtrans', [OrderController::class, 'createMidtransPayment']);
+    Route::get('user_orders', [LegacyApiController::class, 'userOrders']);
+    Route::post('user_orders', [OrderController::class, 'store']);
+    Route::put('user_orders', [LegacyApiController::class, 'updateUserOrder']);
     Route::get('profile', [ProfileController::class, 'show']);
     Route::put('profile', [ProfileController::class, 'update']);
     Route::post('profile/connect-kos', [ProfileController::class, 'connectKos']);
     Route::post('profile/change-password', [ProfileController::class, 'changePassword']);
+    Route::get('user_profile', [ProfileController::class, 'show']);
+    Route::post('user_profile', [ProfileController::class, 'update']);
+    Route::put('user_profile', [ProfileController::class, 'connectKos']);
+    Route::post('change-password', [ProfileController::class, 'changePassword']);
+    Route::get('session', [LegacyApiController::class, 'session']);
+    Route::delete('session', [LegacyApiController::class, 'logout']);
+    Route::post('user_notification_presence', [LegacyApiController::class, 'accepted']);
+    Route::post('laundry_issue_reports', [LegacyApiController::class, 'accepted']);
+
+    Route::get('merchant_dashboard', [MerchantDashboardController::class, 'show']);
+    Route::get('merchant_orders', [LegacyApiController::class, 'merchantOrders']);
+    Route::put('merchant_orders', [LegacyApiController::class, 'updateMerchantOrder']);
+    Route::get('merchant_products', [MerchantProductController::class, 'index']);
+    Route::post('merchant_products', [MerchantProductController::class, 'store']);
+    Route::put('merchant_products', [LegacyApiController::class, 'updateMerchantProduct']);
+    Route::delete('merchant_products', [LegacyApiController::class, 'deleteMerchantProduct']);
+    Route::get('merchant_promos', [MerchantPromoController::class, 'index']);
+    Route::post('merchant_promos', [MerchantPromoController::class, 'store']);
+    Route::put('merchant_promos', [LegacyApiController::class, 'updateMerchantPromo']);
+    Route::delete('merchant_promos', [LegacyApiController::class, 'deleteMerchantPromo']);
+    Route::post('promo_preview', [LegacyApiController::class, 'accepted']);
+    Route::get('merchant_profile', [MerchantProfileController::class, 'show']);
+    Route::put('merchant_profile', [MerchantProfileController::class, 'update']);
+    Route::get('merchant_notifications', [MerchantNotificationController::class, 'index']);
+    Route::put('merchant_notifications', [LegacyApiController::class, 'readMerchantNotification']);
+    Route::get('catering_package_categories', [CateringPackageCategoryController::class, 'index']);
+    Route::post('catering_package_categories', [CateringPackageCategoryController::class, 'store']);
+    Route::put('catering_package_categories', [CateringPackageCategoryController::class, 'update']);
+    Route::delete('catering_package_categories', [CateringPackageCategoryController::class, 'destroy']);
+    Route::get('laundry_service_estimates', [MerchantLaundryEstimateController::class, 'index']);
+    Route::post('laundry_service_estimates', [MerchantLaundryEstimateController::class, 'store']);
+    Route::put('laundry_service_estimates', [LegacyApiController::class, 'updateLaundryEstimate']);
+    Route::delete('laundry_service_estimates', [LegacyApiController::class, 'deleteLaundryEstimate']);
+
+    Route::get('owner_dashboard', [OwnerDashboardController::class, 'show']);
+    Route::put('owner_dashboard', [LegacyApiController::class, 'accepted']);
+    Route::get('owner_notifications', [OwnerNotificationController::class, 'index']);
+    Route::put('owner_notifications', [LegacyApiController::class, 'readOwnerNotification']);
+    Route::get('owner_finance', [OwnerFinanceController::class, 'show']);
+    Route::put('owner_finance', [LegacyApiController::class, 'updateOwnerFinance']);
+    Route::get('kos_listings', [OwnerListingController::class, 'index']);
+    Route::put('kos_listings', [LegacyApiController::class, 'updateOwnerListing']);
+    Route::get('facilities', [OwnerRoomController::class, 'facilities']);
+    Route::get('kos_rooms', [LegacyApiController::class, 'ownerRooms']);
+    Route::post('kos_rooms', [OwnerRoomController::class, 'store']);
+    Route::put('kos_rooms', [LegacyApiController::class, 'updateOwnerRoom']);
+    Route::delete('kos_rooms', [LegacyApiController::class, 'deleteOwnerRoom']);
+    Route::get('owner_tenants', [OwnerTenantController::class, 'index']);
+    Route::put('owner_tenants/{registration}', [LegacyApiController::class, 'ownerTenantAction']);
 });

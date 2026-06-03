@@ -24,11 +24,15 @@ class User extends Authenticatable
         'password',
         'display_name',
         'phone',
+        'phone_verified',
         'address',
         'latitude',
         'longitude',
+        'default_address_id',
         'photo_url',
+        'ktp_photo',
         'role',
+        'merchant_type',
     ];
 
     protected $hidden = [
@@ -37,5 +41,6 @@ class User extends Authenticatable
 
     protected $casts = [
         'password' => 'hashed',
+        'phone_verified' => 'boolean',
     ];
 }

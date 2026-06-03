@@ -21,12 +21,9 @@ class AuthController extends Controller
         $result = $this->authService->register($request->validated());
 
         return response()->json([
-            'message' => 'Registration successful.',
-            'data' => [
-                'user' => new UserResource($result['user']),
-                'token' => $result['token'],
-                'token_type' => 'Bearer',
-            ],
+            'success' => true,
+            'message' => 'Registrasi berhasil',
+            'data' => $this->authPayload($request, $result),
         ], 201);
     }
 
@@ -35,20 +32,45 @@ class AuthController extends Controller
         $result = $this->authService->login($request->validated());
 
         return response()->json([
-            'message' => 'Login successful.',
-            'data' => [
-                'user' => new UserResource($result['user']),
-                'token' => $result['token'],
-                'token_type' => 'Bearer',
-            ],
+            'success' => true,
+            'message' => 'Login berhasil',
+            'data' => $this->authPayload($request, $result),
+        ]);
+    }
+
+    public function loginGoogle(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+            'displayName' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'display_name' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'photoUrl' => ['sometimes', 'nullable', 'url', 'max:255'],
+            'photo_url' => ['sometimes', 'nullable', 'url', 'max:255'],
+            'device_name' => ['sometimes', 'string', 'max:255'],
+        ]);
+
+        $result = $this->authService->loginWithGoogle([
+            'email' => strtolower(trim((string) $data['email'])),
+            'display_name' => trim((string) ($data['display_name'] ?? $data['displayName'] ?? 'User')),
+            'photo_url' => $data['photo_url'] ?? $data['photoUrl'] ?? null,
+            'device_name' => $data['device_name'] ?? null,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Login Google berhasil',
+            'data' => $this->authPayload($request, $result),
         ]);
     }
 
     public function me(Request $request): JsonResponse
     {
         return response()->json([
-            'data' => [
-                'user' => new UserResource($request->user()),
+            'success' => true,
+            'message' => 'Session masih aktif',
+            'data' => $this->userPayload($request, $request->user()) + [
+                'token' => $request->bearerToken(),
+                'token_type' => 'Bearer',
             ],
         ]);
     }
@@ -58,7 +80,37 @@ class AuthController extends Controller
         $this->authService->logout($request->user());
 
         return response()->json([
-            'message' => 'Logout successful.',
+            'success' => true,
+            'message' => 'Logout berhasil',
+            'data' => [],
         ]);
+    }
+
+    /**
+     * @param array{user: \App\Models\User, token: string} $result
+     * @return array<string, mixed>
+     */
+    private function authPayload(Request $request, array $result): array
+    {
+        return $this->userPayload($request, $result['user']) + [
+            'user' => new UserResource($result['user']),
+            'token' => $result['token'],
+            'token_type' => 'Bearer',
+            'sessionId' => null,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function userPayload(Request $request, \App\Models\User $user): array
+    {
+        $resource = (new UserResource($user))->resolve($request);
+
+        return $resource + [
+            'displayName' => $resource['display_name'] ?? '',
+            'photoUrl' => $resource['photo_url'] ?? null,
+            'merchantType' => $resource['merchant_type'] ?? null,
+        ];
     }
 }
