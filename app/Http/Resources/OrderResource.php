@@ -12,7 +12,7 @@ class OrderResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        return [
+        $data = [
             'id' => $this->resource['id'],
             'database_id' => $this->resource['database_id'],
             'merchant_name' => $this->resource['merchant_name'],
@@ -45,6 +45,36 @@ class OrderResource extends JsonResource
             'display_status_label' => $this->resource['display_status_label'],
             'payment_method_label' => $this->resource['payment_method_label'],
             'service_estimate_label' => $this->resource['service_estimate_label'],
+        ];
+
+        return $data + [
+            'databaseId' => $data['database_id'],
+            'merchantName' => $data['merchant_name'],
+            'merchantType' => $data['merchant_type'],
+            'orderDate' => $data['order_date'],
+            'deliveryDate' => $data['delivery_date'],
+            'totalAmount' => $data['total_amount'],
+            'paymentStatus' => $data['payment_status'],
+            'orderStatus' => $data['order_status'],
+            'paymentMethod' => $data['payment_method'],
+            'paymentStatusLabel' => $data['payment_status_label'],
+            'deliveryAddress' => $data['delivery_address'],
+            'deliveryLatitude' => $data['delivery_latitude'],
+            'deliveryLongitude' => $data['delivery_longitude'],
+            'estimatedTime' => $data['estimated_time'],
+            'midtransOrderId' => $data['midtrans_order_id'],
+            'subscriptionDays' => $data['subscription_days'],
+            'subscriptionStartDate' => $data['subscription_start_date'],
+            'subscriptionEndDate' => $data['subscription_end_date'],
+            'subscriptionStatus' => $data['subscription_status'],
+            'cancellationRequestedAt' => $data['cancellation_requested_at'],
+            'canCancel' => $data['can_cancel'],
+            'merchantStatus' => $data['merchant_status'],
+            'awaitingWeighing' => $data['awaiting_weighing'],
+            'readyToPay' => $data['ready_to_pay'],
+            'displayStatusLabel' => $data['display_status_label'],
+            'paymentMethodLabel' => $data['payment_method_label'],
+            'serviceEstimateLabel' => $data['service_estimate_label'],
         ];
     }
 }

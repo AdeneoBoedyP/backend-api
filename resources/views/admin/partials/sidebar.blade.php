@@ -22,9 +22,15 @@
     </a>
 
     <a href="{{ route('admin.owners.index') }}"
-       class="{{ request()->routeIs('admin.owners.*') ? 'active' : '' }}">
+       class="{{ request()->routeIs('admin.owners.index', 'admin.owners.show', 'admin.owners.facilities.*') ? 'active' : '' }}">
         <i class="bi bi-person-badge"></i>
         <span>Owners</span>
+    </a>
+
+    <a href="{{ route('admin.owners.verifications.index') }}"
+       class="{{ request()->routeIs('admin.owners.verifications.*') ? 'active' : '' }}">
+        <i class="bi bi-shield-check"></i>
+        <span>Verifikasi Owner</span>
     </a>
 
     <a href="{{ route('admin.merchants.index') }}"

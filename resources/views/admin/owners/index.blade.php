@@ -9,9 +9,19 @@
 @endphp
 
 <!-- Header Section -->
-<div class="mb-4">
-    <h2 class="mb-1 fw-bold text-slate-800">Owners Management</h2>
-    <p class="text-muted mb-0">Manage property owners registered in the platform</p>
+<div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3 mb-4">
+    <div>
+        <h2 class="mb-1 fw-bold text-slate-800">Owners Management</h2>
+        <p class="text-muted mb-0">Manage property owners registered in the platform</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ route('admin.owners.verifications.index') }}" class="btn btn-outline-primary rounded-pill px-4">
+            <i class="bi bi-shield-check me-1"></i> Verifikasi Owner
+        </a>
+        <a href="{{ route('admin.owners.facilities.index') }}" class="btn btn-primary rounded-pill px-4">
+            <i class="bi bi-tools me-1"></i> Kos Facilities
+        </a>
+    </div>
 </div>
 
 <!-- Total Owners Summary Card -->

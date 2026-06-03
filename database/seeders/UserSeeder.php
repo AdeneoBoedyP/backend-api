@@ -32,12 +32,12 @@ class UserSeeder extends Seeder
                 'updated_at'       => now(),
             ],
 
-            // ── MERCHANT ───────────────────────────────────────────────
+            // ── MERCHANT (Catering) ────────────────────────────────────
             [
                 'id'               => Str::uuid(),
-                'email'            => 'merchant@gmail.com',
+                'email'            => 'merchant.catering@gmail.com',
                 'password'         => Hash::make('password'),
-                'display_name'     => 'Merchant Satu',
+                'display_name'     => 'Merchant Catering',
                 'phone'            => '081200000002',
                 'phone_verified'   => 1,
                 'address'          => 'Jl. Merchant No. 2, Malang',
@@ -47,7 +47,27 @@ class UserSeeder extends Seeder
                 'photo_url'        => null,
                 'ktp_photo'        => null,
                 'role'             => 'merchant',
-                'merchant_type'    => 'kuliner',
+                'merchant_type'    => 'catering',
+                'created_at'       => now(),
+                'updated_at'       => now(),
+            ],
+
+            // ── MERCHANT (Laundry) ─────────────────────────────────────
+            [
+                'id'               => Str::uuid(),
+                'email'            => 'merchant.laundry@gmail.com',
+                'password'         => Hash::make('password'),
+                'display_name'     => 'Merchant Laundry',
+                'phone'            => '081200000005',
+                'phone_verified'   => 1,
+                'address'          => 'Jl. Merchant No. 5, Malang',
+                'latitude'         => -7.96700000,
+                'longitude'        => 112.61700000,
+                'default_address_id' => null,
+                'photo_url'        => null,
+                'ktp_photo'        => null,
+                'role'             => 'merchant',
+                'merchant_type'    => 'laundry',
                 'created_at'       => now(),
                 'updated_at'       => now(),
             ],

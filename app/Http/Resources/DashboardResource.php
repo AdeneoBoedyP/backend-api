@@ -12,7 +12,7 @@ class DashboardResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        return [
+        $data = [
             'display_name' => $this->resource['display_name'],
             'active_bill_amount' => $this->resource['active_bill_amount'],
             'active_bill_label' => $this->resource['active_bill_label'],
@@ -27,6 +27,22 @@ class DashboardResource extends JsonResource
             'billing_summary' => $this->resource['billing_summary'],
             'recent_notifications_summary' => $this->resource['recent_notifications_summary'],
             'recent_order_summary' => $this->resource['recent_order_summary'],
+        ];
+
+        return $data + [
+            'displayName' => $data['display_name'],
+            'activeBillAmount' => $data['active_bill_amount'],
+            'activeBillLabel' => $data['active_bill_label'],
+            'dueDateText' => $data['due_date_text'],
+            'billProgress' => $data['bill_progress'],
+            'announcementTitle' => $data['announcement_title'],
+            'announcementSubtitle' => $data['announcement_subtitle'],
+            'profileSummary' => $data['profile_summary'],
+            'activeKosInfo' => $data['active_kos_info'],
+            'activeRoomInfo' => $data['active_room_info'],
+            'billingSummary' => $data['billing_summary'],
+            'recentNotificationsSummary' => $data['recent_notifications_summary'],
+            'recentOrderSummary' => $data['recent_order_summary'],
         ];
     }
 }

@@ -201,6 +201,7 @@ class OrderService
         if ($customerName === '') {
             $customerName = (string) ($user->display_name ?? 'User');
         }
+        $customerEmail = $this->validCustomerEmail((string) ($user->email ?? ''), (string) $user->id);
 
         $transactionParams = [
             'transaction_details' => [
@@ -209,7 +210,7 @@ class OrderService
             ],
             'customer_details' => [
                 'first_name' => $customerName,
-                'email' => (string) ($user->email ?? ''),
+                'email' => $customerEmail,
             ],
             'item_details' => $items,
             'enabled_payments' => $enabledPayments,
@@ -503,6 +504,18 @@ class OrderService
         }
 
         return $payload;
+    }
+
+    private function validCustomerEmail(string $email, string $userId): string
+    {
+        $email = trim($email);
+        if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return $email;
+        }
+
+        $safeId = preg_replace('/[^A-Za-z0-9]/', '', $userId) ?: 'guest';
+
+        return 'user-' . strtolower($safeId) . '@example.com';
     }
 
     /**

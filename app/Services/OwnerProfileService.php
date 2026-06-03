@@ -47,6 +47,39 @@ class OwnerProfileService
             'photo_url',
             $this->nullableString($data['photo_url'] ?? $data['photoUrl'] ?? null),
         );
+        $this->assignIfColumnExists(
+            $attributes,
+            'ktp_photo',
+            $this->nullableString($data['ktp_photo'] ?? $data['ktpPhoto'] ?? null),
+        );
+
+        $phone = $this->nullableString($attributes['phone'] ?? $user->phone ?? null);
+        $address = $this->nullableString($attributes['address'] ?? $user->address ?? null);
+        $ktpPhoto = $this->nullableString($attributes['ktp_photo'] ?? $user->ktp_photo ?? null);
+        $isComplete = $displayName !== '' && $phone !== null && $address !== null && $ktpPhoto !== null;
+        $currentStatus = (string) ($user->owner_verification_status ?? 'draft');
+
+        if (Schema::hasColumn('users', 'owner_verification_status')) {
+            if ($isComplete && in_array($currentStatus, ['draft', 'rejected'], true)) {
+                $attributes['owner_verification_status'] = 'pending';
+                $attributes['owner_verification_submitted_at'] = now();
+                $attributes['owner_verification_verified_at'] = null;
+                $attributes['owner_verification_verified_by'] = null;
+                $attributes['owner_verification_rejection_reason'] = null;
+            } elseif (! $isComplete && $currentStatus !== 'approved') {
+                $attributes['owner_verification_status'] = 'draft';
+                $attributes['owner_verification_submitted_at'] = null;
+                $attributes['owner_verification_verified_at'] = null;
+                $attributes['owner_verification_verified_by'] = null;
+                $attributes['owner_verification_rejection_reason'] = null;
+            } elseif ($currentStatus === 'approved' && $ktpPhoto !== $this->nullableString($user->ktp_photo ?? null)) {
+                $attributes['owner_verification_status'] = 'pending';
+                $attributes['owner_verification_submitted_at'] = now();
+                $attributes['owner_verification_verified_at'] = null;
+                $attributes['owner_verification_verified_by'] = null;
+                $attributes['owner_verification_rejection_reason'] = null;
+            }
+        }
 
         if (Schema::hasColumn('users', 'updated_at')) {
             $attributes['updated_at'] = now();
@@ -69,9 +102,43 @@ class OwnerProfileService
             'phone' => Schema::hasColumn('users', 'phone') ? $user->phone : null,
             'address' => Schema::hasColumn('users', 'address') ? $user->address : null,
             'photoUrl' => Schema::hasColumn('users', 'photo_url') ? $user->photo_url : null,
+            'ktpPhoto' => Schema::hasColumn('users', 'ktp_photo') ? $user->ktp_photo : null,
             'role' => (string) ($user->role ?? 'owner'),
-            'statusLabel' => 'Premium Owner',
+            'ownerVerificationStatus' => $this->verificationStatus($user),
+            'ownerVerificationSubmittedAt' => Schema::hasColumn('users', 'owner_verification_submitted_at')
+                ? optional($user->owner_verification_submitted_at)->toISOString()
+                : null,
+            'ownerVerificationVerifiedAt' => Schema::hasColumn('users', 'owner_verification_verified_at')
+                ? optional($user->owner_verification_verified_at)->toISOString()
+                : null,
+            'ownerVerificationRejectionReason' => Schema::hasColumn('users', 'owner_verification_rejection_reason')
+                ? $user->owner_verification_rejection_reason
+                : null,
+            'statusLabel' => $this->statusLabel($this->verificationStatus($user)),
         ];
+    }
+
+    private function verificationStatus(User $user): string
+    {
+        if (! Schema::hasColumn('users', 'owner_verification_status')) {
+            return 'approved';
+        }
+
+        $status = (string) ($user->owner_verification_status ?? 'draft');
+
+        return in_array($status, ['draft', 'pending', 'approved', 'rejected'], true)
+            ? $status
+            : 'draft';
+    }
+
+    private function statusLabel(string $status): string
+    {
+        return match ($status) {
+            'pending' => 'Menunggu Verifikasi Admin',
+            'approved' => 'Owner Terverifikasi',
+            'rejected' => 'Verifikasi Ditolak',
+            default => 'Profil Belum Lengkap',
+        };
     }
 
     /**

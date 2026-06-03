@@ -8,6 +8,18 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 
 class ConnectKosRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'access_code' => $this->input('access_code', $this->input('accessCode')),
+            'room_number' => $this->input('room_number', $this->input('roomNumber')),
+            'confirm_stop_previous_rent' => $this->input(
+                'confirm_stop_previous_rent',
+                $this->input('confirmStopPreviousRent', false),
+            ),
+        ]);
+    }
+
     public function authorize(): bool
     {
         return true;

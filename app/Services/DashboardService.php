@@ -14,6 +14,8 @@ class DashboardService
      */
     public function dashboard(User $user): array
     {
+        $this->activatePaidRegistrations($user);
+
         $activeRent = $this->activeRent($user);
         $billingSummary = $this->billingSummary($user, $activeRent);
 
@@ -502,5 +504,41 @@ class DashboardService
         return Schema::hasTable('kos_listings')
             && Schema::hasTable('kos_rooms')
             && Schema::hasTable('room_registrations');
+    }
+
+    private function activatePaidRegistrations(User $user): void
+    {
+        if (! $this->hasKosTables() || ! Schema::hasTable('payment_history')) {
+            return;
+        }
+
+        $rows = DB::table('room_registrations as rr')
+            ->join('payment_history as ph', 'ph.registration_id', '=', 'rr.id')
+            ->where('rr.user_id', $user->id)
+            ->whereIn('rr.status', ['pending', 'approved'])
+            ->where('ph.payment_status', 'paid')
+            ->select(['rr.id', 'rr.room_id'])
+            ->distinct()
+            ->get();
+
+        foreach ($rows as $row) {
+            DB::transaction(function () use ($row): void {
+                DB::table('room_registrations')
+                    ->where('id', $row->id)
+                    ->update([
+                        'status' => 'active',
+                        'start_date' => DB::raw('COALESCE(start_date, CURDATE())'),
+                        'end_date' => null,
+                        'updated_at' => now(),
+                    ]);
+
+                DB::table('kos_rooms')
+                    ->where('id', $row->room_id)
+                    ->update([
+                        'status' => 'occupied',
+                        'updated_at' => now(),
+                    ]);
+            });
+        }
     }
 }

@@ -77,7 +77,14 @@ class OrderController extends Controller
     public function createMidtransPayment(Request $request): JsonResponse
     {
         try {
-            $data = $request->validate([
+            $payload = $request->all();
+            $payload['order_id'] = $payload['order_id'] ?? $payload['orderId'] ?? null;
+            $payload['customer_name'] = $payload['customer_name'] ?? $payload['customerName'] ?? null;
+            $payload['customer_email'] = $payload['customer_email'] ?? $payload['customerEmail'] ?? null;
+            $payload['midtrans_order_id'] = $payload['midtrans_order_id'] ?? $payload['midtransOrderId'] ?? null;
+            $payload['payment_method'] = $payload['payment_method'] ?? $payload['paymentMethod'] ?? null;
+
+            $data = validator($payload, [
                 'action' => 'nullable|string',
                 'order_id' => 'nullable|string',
                 'amount' => 'nullable|numeric',
@@ -85,7 +92,7 @@ class OrderController extends Controller
                 'customer_email' => 'nullable|string',
                 'midtrans_order_id' => 'nullable|string',
                 'payment_method' => 'nullable|string',
-            ]);
+            ])->validate();
 
             $action = trim((string) ($data['action'] ?? 'create'));
             $allowedActions = ['create', 'create_order_payment', 'sync_order_status', 'sync_status'];

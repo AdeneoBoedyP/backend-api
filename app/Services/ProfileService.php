@@ -17,6 +17,8 @@ class ProfileService
      */
     public function profile(User $user): array
     {
+        $this->activatePaidRegistrations($user);
+
         $currentRent = $this->currentRegistration($user);
 
         return [
@@ -64,9 +66,13 @@ class ProfileService
     {
         $this->ensureKosTables();
 
-        $accessCode = Str::upper(trim((string) $data['access_code']));
-        $roomNumber = Str::upper(trim((string) $data['room_number']));
-        $confirmStopPreviousRent = (bool) ($data['confirm_stop_previous_rent'] ?? false);
+        $accessCode = Str::upper(trim((string) ($data['access_code'] ?? $data['accessCode'] ?? '')));
+        $roomNumber = Str::upper(trim((string) ($data['room_number'] ?? $data['roomNumber'] ?? '')));
+        $confirmStopPreviousRent = (bool) (
+            $data['confirm_stop_previous_rent']
+            ?? $data['confirmStopPreviousRent']
+            ?? false
+        );
 
         $targetRoom = DB::table('kos_listings as k')
             ->join('kos_rooms as r', 'r.kos_id', '=', 'k.id')
@@ -370,6 +376,42 @@ class ProfileService
         return Schema::hasTable('kos_listings')
             && Schema::hasTable('kos_rooms')
             && Schema::hasTable('room_registrations');
+    }
+
+    private function activatePaidRegistrations(User $user): void
+    {
+        if (! $this->hasKosTables() || ! Schema::hasTable('payment_history')) {
+            return;
+        }
+
+        $rows = DB::table('room_registrations as rr')
+            ->join('payment_history as ph', 'ph.registration_id', '=', 'rr.id')
+            ->where('rr.user_id', $user->id)
+            ->whereIn('rr.status', ['pending', 'approved'])
+            ->where('ph.payment_status', 'paid')
+            ->select(['rr.id', 'rr.room_id'])
+            ->distinct()
+            ->get();
+
+        foreach ($rows as $row) {
+            DB::transaction(function () use ($row): void {
+                DB::table('room_registrations')
+                    ->where('id', $row->id)
+                    ->update([
+                        'status' => 'active',
+                        'start_date' => DB::raw('COALESCE(start_date, CURDATE())'),
+                        'end_date' => null,
+                        'updated_at' => now(),
+                    ]);
+
+                DB::table('kos_rooms')
+                    ->where('id', $row->room_id)
+                    ->update([
+                        'status' => 'occupied',
+                        'updated_at' => now(),
+                    ]);
+            });
+        }
     }
 
     private function nullableString(mixed $value): ?string

@@ -245,6 +245,16 @@ class UserBillingService
             'quantity' => 1,
             'name' => 'Pembayaran Tagihan',
         ]];
+        $customerName = $this->validCustomerName(
+            (string) ($data['customer_name'] ?? ''),
+            (string) ($user->display_name ?? 'User'),
+        );
+        $customerEmail = $this->validCustomerEmail(
+            trim((string) ($data['customer_email'] ?? '')) !== ''
+                ? (string) $data['customer_email']
+                : (string) ($user->email ?? ''),
+            (string) $user->id,
+        );
 
         $paymentData = $this->createMidtransTransaction([
             'transaction_details' => [
@@ -252,8 +262,8 @@ class UserBillingService
                 'gross_amount' => $amount,
             ],
             'customer_details' => [
-                'first_name' => trim((string) ($data['customer_name'] ?? '')),
-                'email' => trim((string) ($data['customer_email'] ?? '')),
+                'first_name' => $customerName,
+                'email' => $customerEmail,
             ],
             'item_details' => $items,
             'enabled_payments' => $this->billingEnabledPayments($paymentMethod),
@@ -297,13 +307,16 @@ class UserBillingService
             ->join('room_registrations as rr', 'rr.id', '=', 'ph.registration_id')
             ->where('ph.id', $billingId)
             ->where('rr.user_id', (string) $user->id)
-            ->whereIn('rr.status', ['active', 'approved'])
+            ->whereIn('rr.status', ['active', 'approved', 'pending'])
             ->where('ph.payment_status', '<>', 'cancelled')
             ->update([
                 'ph.payment_status' => $localStatus,
                 'ph.payment_method' => $paymentType !== '' ? $paymentType : null,
                 'ph.paid_at' => $localStatus === 'paid' ? DB::raw('COALESCE(ph.paid_at, NOW())') : DB::raw('ph.paid_at'),
+                'rr.status' => $localStatus === 'paid' ? 'active' : DB::raw('rr.status'),
+                'rr.start_date' => $localStatus === 'paid' ? DB::raw('COALESCE(rr.start_date, CURDATE())') : DB::raw('rr.start_date'),
                 'rr.end_date' => $localStatus === 'paid' ? null : DB::raw('rr.end_date'),
+                'rr.updated_at' => now(),
             ]);
 
         return [
@@ -933,6 +946,30 @@ class UserBillingService
         }
 
         return $payload;
+    }
+
+    private function validCustomerName(string $name, string $fallback): string
+    {
+        $name = trim($name);
+        if ($name !== '') {
+            return $name;
+        }
+
+        $fallback = trim($fallback);
+
+        return $fallback !== '' ? $fallback : 'User';
+    }
+
+    private function validCustomerEmail(string $email, string $userId): string
+    {
+        $email = trim($email);
+        if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return $email;
+        }
+
+        $safeId = preg_replace('/[^A-Za-z0-9]/', '', $userId) ?: 'guest';
+
+        return 'user-' . strtolower($safeId) . '@example.com';
     }
 
     /**

@@ -167,9 +167,9 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::put('profile', [ProfileController::class, 'update']);
     Route::post('profile/connect-kos', [ProfileController::class, 'connectKos']);
     Route::post('profile/change-password', [ProfileController::class, 'changePassword']);
-    Route::get('user_profile', [ProfileController::class, 'show']);
-    Route::post('user_profile', [ProfileController::class, 'update']);
-    Route::put('user_profile', [ProfileController::class, 'connectKos']);
+    Route::get('user_profile', [LegacyApiController::class, 'userProfile']);
+    Route::post('user_profile', [LegacyApiController::class, 'connectUserKos']);
+    Route::put('user_profile', [LegacyApiController::class, 'updateUserProfile']);
     Route::post('change-password', [ProfileController::class, 'changePassword']);
     Route::get('session', [LegacyApiController::class, 'session']);
     Route::delete('session', [LegacyApiController::class, 'logout']);
@@ -180,6 +180,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('merchant_orders', [LegacyApiController::class, 'merchantOrders']);
     Route::put('merchant_orders', [LegacyApiController::class, 'updateMerchantOrder']);
     Route::get('merchant_products', [MerchantProductController::class, 'index']);
+    Route::get('merchant_product_reviews', [LegacyApiController::class, 'merchantProductReviews']);
     Route::post('merchant_products', [MerchantProductController::class, 'store']);
     Route::put('merchant_products', [LegacyApiController::class, 'updateMerchantProduct']);
     Route::delete('merchant_products', [LegacyApiController::class, 'deleteMerchantProduct']);
@@ -208,6 +209,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('owner_finance', [OwnerFinanceController::class, 'show']);
     Route::put('owner_finance', [LegacyApiController::class, 'updateOwnerFinance']);
     Route::get('kos_listings', [OwnerListingController::class, 'index']);
+    Route::post('kos_listings', [OwnerListingController::class, 'store']);
     Route::put('kos_listings', [LegacyApiController::class, 'updateOwnerListing']);
     Route::get('facilities', [OwnerRoomController::class, 'facilities']);
     Route::get('kos_rooms', [LegacyApiController::class, 'ownerRooms']);
@@ -215,5 +217,6 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::put('kos_rooms', [LegacyApiController::class, 'updateOwnerRoom']);
     Route::delete('kos_rooms', [LegacyApiController::class, 'deleteOwnerRoom']);
     Route::get('owner_tenants', [OwnerTenantController::class, 'index']);
+    Route::put('owner_tenants', [LegacyApiController::class, 'ownerTenantAction']);
     Route::put('owner_tenants/{registration}', [LegacyApiController::class, 'ownerTenantAction']);
 });

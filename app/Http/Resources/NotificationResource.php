@@ -12,7 +12,7 @@ class NotificationResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        return [
+        $data = [
             'id' => $this->resource['id'],
             'title' => $this->resource['title'],
             'message' => $this->resource['message'],
@@ -22,6 +22,13 @@ class NotificationResource extends JsonResource
             'action_url' => $this->resource['action_url'],
             'has_action' => $this->resource['has_action'],
             'action_button_text' => $this->resource['action_button_text'],
+        ];
+
+        return $data + [
+            'createdAt' => $data['created_at'],
+            'actionUrl' => $data['action_url'],
+            'hasAction' => $data['has_action'],
+            'actionButtonText' => $data['action_button_text'],
         ];
     }
 }

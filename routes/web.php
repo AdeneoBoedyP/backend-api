@@ -37,6 +37,33 @@ Route::prefix('admin')->group(function () {
         Route::get('/owners', [OwnerController::class, 'index'])
             ->name('admin.owners.index');
 
+        Route::get('/owners/verifications', [OwnerController::class, 'verifications'])
+            ->name('admin.owners.verifications.index');
+
+        Route::get('/owners/verifications/{id}', [OwnerController::class, 'showVerification'])
+            ->name('admin.owners.verifications.show');
+
+        Route::put('/owners/verifications/{id}/approve', [OwnerController::class, 'approveVerification'])
+            ->name('admin.owners.verifications.approve');
+
+        Route::put('/owners/verifications/{id}/reject', [OwnerController::class, 'rejectVerification'])
+            ->name('admin.owners.verifications.reject');
+
+        Route::get('/owners/facilities', [OwnerController::class, 'facilities'])
+            ->name('admin.owners.facilities.index');
+
+        Route::post('/owners/facilities', [OwnerController::class, 'storeFacility'])
+            ->name('admin.owners.facilities.store');
+
+        Route::get('/owners/facilities/{facility}/edit', [OwnerController::class, 'editFacility'])
+            ->name('admin.owners.facilities.edit');
+
+        Route::put('/owners/facilities/{facility}', [OwnerController::class, 'updateFacility'])
+            ->name('admin.owners.facilities.update');
+
+        Route::delete('/owners/facilities/{facility}', [OwnerController::class, 'destroyFacility'])
+            ->name('admin.owners.facilities.destroy');
+
         Route::get('/owners/{id}', [OwnerController::class, 'show'])
             ->name('admin.owners.show');
 

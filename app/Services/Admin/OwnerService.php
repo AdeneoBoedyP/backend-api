@@ -109,4 +109,152 @@ class OwnerService
             ->latest('kos_listings.created_at')
             ->get();
     }
+
+    public function paginateOwnerVerifications(?string $status): LengthAwarePaginator
+    {
+        $query = DB::table('users')
+            ->select([
+                'id',
+                'display_name',
+                'email',
+                'phone',
+                'ktp_photo',
+                'owner_verification_status',
+                'owner_verification_submitted_at',
+                'owner_verification_rejection_reason',
+            ])
+            ->where('role', 'owner');
+
+        if ($status && in_array($status, ['draft', 'pending', 'approved', 'rejected'], true)) {
+            $query->where('owner_verification_status', $status);
+        }
+
+        return $query
+            ->orderByRaw("CASE owner_verification_status WHEN 'pending' THEN 0 WHEN 'rejected' THEN 1 WHEN 'draft' THEN 2 WHEN 'approved' THEN 3 ELSE 4 END")
+            ->latest('owner_verification_submitted_at')
+            ->latest('created_at')
+            ->paginate(10)
+            ->withQueryString();
+    }
+
+    public function getOwnerVerification(string $id): stdClass
+    {
+        return DB::table('users')
+            ->select([
+                'users.id',
+                'users.display_name',
+                'users.email',
+                'users.phone',
+                'users.address',
+                'users.photo_url',
+                'users.ktp_photo',
+                'users.owner_verification_status',
+                'users.owner_verification_submitted_at',
+                'users.owner_verification_verified_at',
+                'users.owner_verification_rejection_reason',
+                'users.created_at',
+                'verifier.display_name as verified_by_name',
+            ])
+            ->leftJoin('users as verifier', 'verifier.id', '=', 'users.owner_verification_verified_by')
+            ->where('users.role', 'owner')
+            ->where('users.id', $id)
+            ->firstOrFail();
+    }
+
+    public function approveOwnerVerification(string $id, ?string $adminId): void
+    {
+        DB::table('users')
+            ->where('role', 'owner')
+            ->where('id', $id)
+            ->update([
+                'owner_verification_status' => 'approved',
+                'owner_verification_verified_at' => now(),
+                'owner_verification_verified_by' => $adminId,
+                'owner_verification_rejection_reason' => null,
+                'updated_at' => now(),
+            ]);
+    }
+
+    public function rejectOwnerVerification(string $id, string $reason, ?string $adminId): void
+    {
+        DB::table('users')
+            ->where('role', 'owner')
+            ->where('id', $id)
+            ->update([
+                'owner_verification_status' => 'rejected',
+                'owner_verification_verified_at' => now(),
+                'owner_verification_verified_by' => $adminId,
+                'owner_verification_rejection_reason' => trim($reason),
+                'updated_at' => now(),
+            ]);
+    }
+
+    public function paginateFacilities(): LengthAwarePaginator
+    {
+        return DB::table('facilities')
+            ->select([
+                'facilities.id',
+                'facilities.name',
+                'facilities.created_at',
+                'users.display_name as created_by_name',
+            ])
+            ->leftJoin('users', 'users.id', '=', 'facilities.created_by')
+            ->selectSub(function ($query) {
+                $query->from('room_facilities')
+                    ->selectRaw('COUNT(*)')
+                    ->whereColumn('room_facilities.facility_id', 'facilities.id');
+            }, 'room_usage_count')
+            ->selectSub(function ($query) {
+                $query->from('kos_facilities')
+                    ->selectRaw('COUNT(*)')
+                    ->whereColumn('kos_facilities.facility_id', 'facilities.id');
+            }, 'kos_usage_count')
+            ->orderBy('facilities.name')
+            ->paginate(10)
+            ->withQueryString();
+    }
+
+    public function getFacility(int $id): stdClass
+    {
+        return DB::table('facilities')
+            ->where('id', $id)
+            ->firstOrFail();
+    }
+
+    public function createFacility(string $name, ?string $adminId): void
+    {
+        DB::table('facilities')->insert([
+            'name' => trim($name),
+            'created_by' => $adminId,
+            'created_at' => now(),
+        ]);
+    }
+
+    public function updateFacility(int $id, string $name): void
+    {
+        DB::table('facilities')
+            ->where('id', $id)
+            ->update([
+                'name' => trim($name),
+            ]);
+    }
+
+    public function deleteFacility(int $id): bool
+    {
+        $usedByRooms = DB::table('room_facilities')
+            ->where('facility_id', $id)
+            ->exists();
+
+        $usedByKos = DB::table('kos_facilities')
+            ->where('facility_id', $id)
+            ->exists();
+
+        if ($usedByRooms || $usedByKos) {
+            return false;
+        }
+
+        return DB::table('facilities')
+            ->where('id', $id)
+            ->delete() > 0;
+    }
 }

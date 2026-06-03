@@ -14,9 +14,13 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-    $middleware->alias([
-        'owner' => \App\Http\Middleware\EnsureOwner::class,
-        'admin' => \App\Http\Middleware\EnsureAdmin::class,
+        $middleware->appendToGroup('api', [
+            \App\Http\Middleware\NormalizeApiInputKeys::class,
+        ]);
+
+        $middleware->alias([
+            'owner' => \App\Http\Middleware\EnsureOwner::class,
+            'admin' => \App\Http\Middleware\EnsureAdmin::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

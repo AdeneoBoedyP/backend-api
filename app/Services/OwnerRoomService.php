@@ -98,6 +98,8 @@ class OwnerRoomService
      */
     public function createRoom(User $user, array $data): array
     {
+        $data = $this->normalizeRoomInput($data);
+        $this->ownerContext->requireVerifiedOwner($user);
         $ownerId = $this->ownerContext->ownerId($user);
         $this->ensureTable('kos_rooms');
         $this->ensureTable('kos_listings');
@@ -169,6 +171,7 @@ class OwnerRoomService
      */
     public function updateRoom(User $user, string $roomId, array $data): array
     {
+        $data = $this->normalizeRoomInput($data);
         $ownerId = $this->ownerContext->ownerId($user);
         $this->ensureTable('kos_rooms');
         $this->ensureTable('kos_listings');
@@ -268,6 +271,31 @@ class OwnerRoomService
         }
 
         return $this->room($user, $roomId);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function normalizeRoomInput(array $data): array
+    {
+        $aliases = [
+            'kos_id' => 'kosId',
+            'room_number' => 'roomNumber',
+            'room_type' => 'roomType',
+            'price_per_month' => 'pricePerMonth',
+            'max_occupant' => 'maxOccupant',
+            'rental_type' => 'rentalType',
+            'facility_ids' => 'facilityIds',
+        ];
+
+        foreach ($aliases as $snake => $camel) {
+            if (! array_key_exists($snake, $data) && array_key_exists($camel, $data)) {
+                $data[$snake] = $data[$camel];
+            }
+        }
+
+        return $data;
     }
 
     /**

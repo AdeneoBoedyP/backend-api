@@ -8,6 +8,31 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 
 class CreateOrderRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $items = collect($this->input('items', []))
+            ->map(function ($item): array {
+                $item = is_array($item) ? $item : [];
+                $item['product_id'] = $item['product_id'] ?? $item['productId'] ?? null;
+
+                return $item;
+            })
+            ->all();
+
+        $this->merge([
+            'merchant_id' => $this->input('merchant_id', $this->input('merchantId')),
+            'delivery_address' => $this->input('delivery_address', $this->input('deliveryAddress')),
+            'delivery_latitude' => $this->input('delivery_latitude', $this->input('deliveryLatitude')),
+            'delivery_longitude' => $this->input('delivery_longitude', $this->input('deliveryLongitude')),
+            'estimated_time' => $this->input('estimated_time', $this->input('estimatedTime')),
+            'payment_method' => $this->input('payment_method', $this->input('paymentMethod')),
+            'customer_name' => $this->input('customer_name', $this->input('customerName')),
+            'customer_phone' => $this->input('customer_phone', $this->input('customerPhone')),
+            'subscription_days' => $this->input('subscription_days', $this->input('subscriptionDays')),
+            'items' => $items,
+        ]);
+    }
+
     public function authorize(): bool
     {
         return true;

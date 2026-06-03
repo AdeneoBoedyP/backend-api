@@ -53,6 +53,7 @@ class OwnerListingService
      */
     public function createListing(User $user, array $data): array
     {
+        $this->ownerContext->requireVerifiedOwner($user);
         $ownerId = $this->ownerContext->ownerId($user);
         $this->ensureListingsTable();
 
