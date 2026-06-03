@@ -70,6 +70,21 @@ Route::prefix('admin')->group(function () {
         Route::get('/merchants', [MerchantController::class, 'index'])
             ->name('admin.merchants.index');
 
+        Route::get('/merchants/catering-categories', [MerchantController::class, 'cateringCategories'])
+            ->name('admin.merchants.catering-categories.index');
+
+        Route::post('/merchants/catering-categories', [MerchantController::class, 'storeCateringCategory'])
+            ->name('admin.merchants.catering-categories.store');
+
+        Route::get('/merchants/catering-categories/{category}/edit', [MerchantController::class, 'editCateringCategory'])
+            ->name('admin.merchants.catering-categories.edit');
+
+        Route::put('/merchants/catering-categories/{category}', [MerchantController::class, 'updateCateringCategory'])
+            ->name('admin.merchants.catering-categories.update');
+
+        Route::delete('/merchants/catering-categories/{category}', [MerchantController::class, 'destroyCateringCategory'])
+            ->name('admin.merchants.catering-categories.destroy');
+
         Route::get('/merchants/{id}', [MerchantController::class, 'show'])
             ->name('admin.merchants.show');
 

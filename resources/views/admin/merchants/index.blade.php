@@ -5,9 +5,14 @@
 @section('content')
 
 <!-- Header Section -->
-<div class="mb-4">
-    <h2 class="mb-1 fw-bold text-slate-800">Merchants Management</h2>
-    <p class="text-muted mb-0">Manage merchant businesses registered in the platform</p>
+<div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3 mb-4">
+    <div>
+        <h2 class="mb-1 fw-bold text-slate-800">Merchants Management</h2>
+        <p class="text-muted mb-0">Manage merchant businesses registered in the platform</p>
+    </div>
+    <a href="{{ route('admin.merchants.catering-categories.index') }}" class="btn btn-primary">
+        <i class="bi bi-tags me-1"></i> Kategori Paket Catering
+    </a>
 </div>
 
 <!-- Total Merchants Summary Card -->
