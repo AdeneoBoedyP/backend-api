@@ -60,6 +60,22 @@ class OwnerRoomController extends Controller
     public function show(Request $request, string $id): JsonResponse
     {
         try {
+            $history = $request->query('history');
+            if ($history === 'tenants') {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Berhasil',
+                    'data' => $this->ownerRoomService->tenantHistory($request->user(), $id),
+                ]);
+            }
+            if ($history === 'payments') {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Berhasil',
+                    'data' => $this->ownerRoomService->paymentHistory($request->user(), $id),
+                ]);
+            }
+
             return response()->json([
                 'success' => true,
                 'message' => 'Berhasil',

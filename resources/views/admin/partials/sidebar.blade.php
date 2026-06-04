@@ -39,6 +39,12 @@
         <span>Merchants</span>
     </a>
 
+    <a href="{{ route('admin.merchant-complaints.index') }}"
+       class="{{ request()->routeIs('admin.merchant-complaints.*') ? 'active' : '' }}">
+        <i class="bi bi-exclamation-octagon"></i>
+        <span>Pengaduan Merchant</span>
+    </a>
+
     <a href="{{ route('admin.kos.index') }}"
        class="{{ request()->routeIs('admin.kos.*') ? 'active' : '' }}">
         <i class="bi bi-building"></i>

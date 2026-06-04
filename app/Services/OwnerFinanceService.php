@@ -18,26 +18,94 @@ class OwnerFinanceService
     /**
      * @return array<string, mixed>
      */
-    public function finance(User $user): array
+    public function finance(User $user, array $params = []): array
     {
         $ownerId = $this->ownerContext->ownerId($user);
 
         if (! $this->tablesAvailable()) {
             return [
-                'summary' => $this->emptySummary(),
+                'totalPaid' => 0,
+                'summary' => [
+                    'paid' => 0,
+                    'unpaid' => 0,
+                    'overdue' => 0,
+                ],
+                'occupancy' => [
+                    'efficiency' => 0,
+                    'occupied' => 0,
+                    'total' => 0,
+                ],
                 'charts' => $this->emptyCharts(),
                 'payments' => [],
             ];
         }
 
+        // 1. Calculate occupancy (all-time)
+        $roomSummary = $this->roomOccupancy($ownerId);
+        $occupancy = [
+            'efficiency' => $roomSummary['occupancyRate'],
+            'occupied' => $roomSummary['occupiedRooms'],
+            'total' => $roomSummary['totalRooms'],
+        ];
+
+        // 2. Base payment query for counts and total paid, filtered by period
+        $baseQuery = $this->ownerPaymentQuery($ownerId);
+        $filteredQuery = $this->applyPeriodFilter(clone $baseQuery, $params);
+
+        // Counts of payment status for the selected period
+        $statusCounts = [
+            'paid' => 0,
+            'unpaid' => 0,
+            'overdue' => 0,
+            'cancelled' => 0,
+        ];
+        $rows = (clone $filteredQuery)
+            ->select('ph.payment_status', DB::raw('COUNT(*) as total'))
+            ->groupBy('ph.payment_status')
+            ->get();
+
+        foreach ($rows as $row) {
+            $status = strtolower((string) ($row->payment_status ?? ''));
+            if (array_key_exists($status, $statusCounts)) {
+                $statusCounts[$status] = (int) $row->total;
+            }
+        }
+
+        $summary = [
+            'paid' => $statusCounts['paid'],
+            'unpaid' => $statusCounts['unpaid'],
+            'overdue' => $statusCounts['overdue'],
+        ];
+
+        // Total paid amount for the selected period
+        $totalPaid = (int) (clone $filteredQuery)
+            ->where('ph.payment_status', 'paid')
+            ->sum('ph.amount');
+
+        // 3. Charts: we pass parameters so that charts are generated relative to selection
+        $selectedDate = now();
+        if (!empty($params['date'])) {
+            try { $selectedDate = Carbon::parse($params['date']); } catch (\Throwable $e) {}
+        }
+        $selectedYear = (int) now()->format('Y');
+        if (!empty($params['year'])) {
+            $selectedYear = (int) $params['year'];
+        } elseif (($params['period'] ?? '') === 'month' && !empty($params['month'])) {
+            try { $selectedYear = (int) Carbon::parse($params['month'] . '-01')->format('Y'); } catch (\Throwable $e) {}
+        }
+
+        $paymentsList = $this->payments($ownerId);
+
         return [
-            'summary' => $this->summary($ownerId),
+            'totalPaid' => $totalPaid,
+            'summary' => $summary,
+            'occupancy' => $occupancy,
             'charts' => [
-                'daily' => $this->dailyChart($ownerId),
-                'monthly' => $this->monthlyChart($ownerId),
-                'yearly' => $this->yearlyChart($ownerId),
+                'daily' => $this->dailyChart($ownerId, $selectedDate),
+                'monthly' => $this->monthlyChart($ownerId, $selectedYear),
+                'yearly' => $this->yearlyChart($ownerId, $selectedYear),
             ],
-            'payments' => $this->payments($ownerId),
+            'payments' => $paymentsList,
         ];
     }
 
@@ -89,55 +157,40 @@ class OwnerFinanceService
             ->all();
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function summary(string $ownerId): array
+    private function applyPeriodFilter($query, array $params)
     {
-        $statusCounts = [
-            'paid' => 0,
-            'unpaid' => 0,
-            'overdue' => 0,
-            'cancelled' => 0,
-        ];
+        $period = $params['period'] ?? 'day';
 
-        $rows = $this->ownerPaymentQuery($ownerId)
-            ->select('ph.payment_status', DB::raw('COUNT(*) as total'))
-            ->groupBy('ph.payment_status')
-            ->get();
-
-        foreach ($rows as $row) {
-            $status = strtolower((string) ($row->payment_status ?? ''));
-            if (array_key_exists($status, $statusCounts)) {
-                $statusCounts[$status] = (int) $row->total;
+        if ($period === 'month' && !empty($params['month'])) {
+            try {
+                $date = Carbon::parse($params['month'] . '-01');
+                $start = $date->copy()->startOfMonth();
+                $end = $date->copy()->endOfMonth();
+                return $query->whereBetween(DB::raw('COALESCE(ph.paid_at, ph.created_at)'), [$start, $end]);
+            } catch (\Throwable $e) {
+            }
+        } elseif ($period === 'year' && !empty($params['year'])) {
+            $year = (int) $params['year'];
+            if ($year > 0) {
+                return $query->whereYear(DB::raw('COALESCE(ph.paid_at, ph.created_at)'), $year);
+            }
+        } elseif ($period === 'day' && !empty($params['date'])) {
+            try {
+                $date = Carbon::parse($params['date']);
+                return $query->whereDate(DB::raw('COALESCE(ph.paid_at, ph.created_at)'), $date->toDateString());
+            } catch (\Throwable $e) {
             }
         }
 
-        $totalPaid = (int) $this->ownerPaymentQuery($ownerId)
-            ->where('ph.payment_status', 'paid')
-            ->sum('ph.amount');
-
-        $roomSummary = $this->roomOccupancy($ownerId);
-
-        return [
-            'totalPaid' => $totalPaid,
-            'paidCount' => $statusCounts['paid'],
-            'unpaidCount' => $statusCounts['unpaid'],
-            'overdueCount' => $statusCounts['overdue'],
-            'cancelledCount' => $statusCounts['cancelled'],
-            'deltaLabel' => $this->deltaLabel($ownerId),
-            'occupancyRate' => $roomSummary['occupancyRate'],
-            'occupiedRooms' => $roomSummary['occupiedRooms'],
-            'totalRooms' => $roomSummary['totalRooms'],
-        ];
+        return $query;
     }
 
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function dailyChart(string $ownerId): array
+    private function dailyChart(string $ownerId, Carbon $endDate = null): array
     {
-        $end = Carbon::today();
+        $end = $endDate ?: Carbon::today();
         $start = $end->copy()->subDays(6);
 
         $amounts = $this->paidAmountsByDate(
@@ -152,6 +205,7 @@ class OwnerFinanceService
             $items[] = [
                 'label' => $this->dayLabel((int) $date->dayOfWeekIso),
                 'amount' => $amounts[$key] ?? 0,
+                'filterValue' => $key,
             ];
         }
 
@@ -161,9 +215,9 @@ class OwnerFinanceService
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function monthlyChart(string $ownerId): array
+    private function monthlyChart(string $ownerId, int $year = null): array
     {
-        $year = (int) now()->format('Y');
+        $year = $year ?: (int) now()->format('Y');
         $amounts = $this->paidAmountsByMonth($ownerId, $year);
         $labels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
@@ -172,6 +226,7 @@ class OwnerFinanceService
             $items[] = [
                 'label' => $labels[$month - 1],
                 'amount' => $amounts[$month] ?? 0,
+                'filterValue' => sprintf('%04d-%02d', $year, $month),
             ];
         }
 
@@ -181,9 +236,9 @@ class OwnerFinanceService
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function yearlyChart(string $ownerId): array
+    private function yearlyChart(string $ownerId, int $endYear = null): array
     {
-        $endYear = (int) now()->format('Y');
+        $endYear = $endYear ?: (int) now()->format('Y');
         $startYear = $endYear - 4;
         $amounts = $this->paidAmountsByYear($ownerId, $startYear, $endYear);
 
@@ -192,6 +247,7 @@ class OwnerFinanceService
             $items[] = [
                 'label' => (string) $year,
                 'amount' => $amounts[$year] ?? 0,
+                'filterValue' => (string) $year,
             ];
         }
 
@@ -277,7 +333,9 @@ class OwnerFinanceService
             fn (array $item): array => [
                 'label' => $item['label'],
                 'amount' => (int) ($item['amount'] ?? 0),
-                'value' => $max > 0 ? round(((int) ($item['amount'] ?? 0)) / $max, 4) : 0,
+                'value' => $max > 0 ? round(((int) ($item['amount'] ?? 0)) / $max, 4) : 0.0,
+                'proportion' => $max > 0 ? round(((int) ($item['amount'] ?? 0)) / $max, 4) : 0.0,
+                'filterValue' => $item['filterValue'] ?? '',
             ],
             $items,
         );
@@ -456,7 +514,9 @@ class OwnerFinanceService
             $items[] = [
                 'label' => $this->dayLabel((int) $date->dayOfWeekIso),
                 'amount' => 0,
-                'value' => 0,
+                'value' => 0.0,
+                'proportion' => 0.0,
+                'filterValue' => $date->toDateString(),
             ];
         }
 
@@ -468,10 +528,19 @@ class OwnerFinanceService
      */
     private function monthlyChartSkeleton(): array
     {
-        return array_map(
-            fn (string $label): array => ['label' => $label, 'amount' => 0, 'value' => 0],
-            ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'],
-        );
+        $year = (int) now()->format('Y');
+        $labels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        $items = [];
+        foreach ($labels as $index => $label) {
+            $items[] = [
+                'label' => $label,
+                'amount' => 0,
+                'value' => 0.0,
+                'proportion' => 0.0,
+                'filterValue' => sprintf('%04d-%02d', $year, $index + 1),
+            ];
+        }
+        return $items;
     }
 
     /**
@@ -482,7 +551,13 @@ class OwnerFinanceService
         $endYear = (int) now()->format('Y');
         $items = [];
         for ($year = $endYear - 4; $year <= $endYear; $year++) {
-            $items[] = ['label' => (string) $year, 'amount' => 0, 'value' => 0];
+            $items[] = [
+                'label' => (string) $year,
+                'amount' => 0,
+                'value' => 0.0,
+                'proportion' => 0.0,
+                'filterValue' => (string) $year,
+            ];
         }
 
         return $items;

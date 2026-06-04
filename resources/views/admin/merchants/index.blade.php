@@ -10,10 +10,30 @@
         <h2 class="mb-1 fw-bold text-slate-800">Merchants Management</h2>
         <p class="text-muted mb-0">Manage merchant businesses registered in the platform</p>
     </div>
-    <a href="{{ route('admin.merchants.catering-categories.index') }}" class="btn btn-primary">
-        <i class="bi bi-tags me-1"></i> Kategori Paket Catering
-    </a>
+    <div class="d-flex gap-2">
+        <a href="{{ route('admin.merchants.create') }}" class="btn btn-success">
+            <i class="bi bi-plus-circle me-1"></i> Tambah Merchant
+        </a>
+        <a href="{{ route('admin.merchant-complaints.index') }}" class="btn btn-outline-danger">
+            <i class="bi bi-exclamation-octagon me-1"></i> Pengaduan Merchant
+        </a>
+        <a href="{{ route('admin.merchants.catering-categories.index') }}" class="btn btn-primary">
+            <i class="bi bi-tags me-1"></i> Kategori Paket Catering
+        </a>
+    </div>
 </div>
+
+@if (session('success'))
+    <div class="alert alert-success border-0 shadow-sm mb-4">
+        <i class="bi bi-check-circle me-2"></i>{{ session('success') }}
+    </div>
+@endif
+
+@if (session('error'))
+    <div class="alert alert-danger border-0 shadow-sm mb-4">
+        <i class="bi bi-exclamation-triangle me-2"></i>{{ session('error') }}
+    </div>
+@endif
 
 <!-- Total Merchants Summary Card -->
 <div class="row mb-4">
@@ -119,12 +139,34 @@
                                 <span class="fw-bold">Rp {{ number_format($revenue, 0, ',', '.') }}</span>
                             </td>
                             <td class="text-center">
-                                <a
-                                    href="{{ route('admin.merchants.show', $merchant->id) }}"
-                                    class="btn-action-view"
-                                >
-                                    <i class="bi bi-eye"></i> View Detail
-                                </a>
+                                <div class="d-inline-flex gap-2">
+                                    <a
+                                        href="{{ route('admin.merchants.show', $merchant->id) }}"
+                                        class="btn btn-sm btn-outline-primary"
+                                        title="Detail"
+                                    >
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                    <a
+                                        href="{{ route('admin.merchants.edit', $merchant->id) }}"
+                                        class="btn btn-sm btn-outline-warning"
+                                        title="Edit"
+                                    >
+                                        <i class="bi bi-pencil-square"></i>
+                                    </a>
+                                    <form
+                                        method="POST"
+                                        action="{{ route('admin.merchants.destroy', $merchant->id) }}"
+                                        class="d-inline"
+                                        onsubmit="return confirm('Apakah Anda yakin ingin menghapus merchant ini beserta akun loginnya?');"
+                                    >
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Hapus">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     @empty

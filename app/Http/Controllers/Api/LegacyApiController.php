@@ -92,7 +92,14 @@ class LegacyApiController extends Controller
 
     public function ownerRooms(Request $request): JsonResponse
     {
-        $id = $this->optionalId($request);
+        $id = (string) ($request->route('id')
+            ?? $request->query('roomId')
+            ?? $request->query('room_id')
+            ?? $request->input('roomId')
+            ?? $request->input('room_id')
+            ?? $request->query('id')
+            ?? $request->input('id')
+            ?? '');
 
         return $id !== ''
             ? app(OwnerRoomController::class)->show($request, $id)

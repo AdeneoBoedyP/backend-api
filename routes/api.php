@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\LegacyApiController;
 use App\Http\Controllers\Api\MerchantController;
 use App\Http\Controllers\Api\MerchantDashboardController;
+use App\Http\Controllers\Api\MerchantIssueReportController;
 use App\Http\Controllers\Api\MerchantLaundryEstimateController;
 use App\Http\Controllers\Api\MerchantNotificationController;
 use App\Http\Controllers\Api\MerchantOrderController;
@@ -174,7 +175,9 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('session', [LegacyApiController::class, 'session']);
     Route::delete('session', [LegacyApiController::class, 'logout']);
     Route::post('user_notification_presence', [LegacyApiController::class, 'accepted']);
-    Route::post('laundry_issue_reports', [LegacyApiController::class, 'accepted']);
+    Route::post('merchant_issue_reports', [MerchantIssueReportController::class, 'store']);
+    Route::post('laundry_issue_reports', [MerchantIssueReportController::class, 'store']);
+    Route::post('catering_issue_reports', [MerchantIssueReportController::class, 'store']);
 
     Route::get('merchant_dashboard', [MerchantDashboardController::class, 'show']);
     Route::get('merchant_orders', [LegacyApiController::class, 'merchantOrders']);

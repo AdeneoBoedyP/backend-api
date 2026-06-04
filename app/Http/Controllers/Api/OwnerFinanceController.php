@@ -22,7 +22,7 @@ class OwnerFinanceController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Ringkasan keuangan owner berhasil dimuat',
-                'data' => $this->ownerFinanceService->finance($request->user()),
+                'data' => $this->ownerFinanceService->finance($request->user(), $request->all()),
             ]);
         } catch (Throwable $exception) {
             return $this->error($exception);

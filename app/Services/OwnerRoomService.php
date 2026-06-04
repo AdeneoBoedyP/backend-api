@@ -454,4 +454,139 @@ class OwnerRoomService
             throw new RuntimeException("Tabel $table belum tersedia", 500);
         }
     }
+
+    /**
+     * Get tenant history for a room
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function tenantHistory(User $user, string $roomId): array
+    {
+        $ownerId = $this->ownerContext->ownerId($user);
+        $this->ensureTable('room_registrations');
+        $this->ensureTable('kos_rooms');
+        $this->ensureTable('kos_listings');
+
+        // Check ownership of room
+        $room = DB::table('kos_rooms')
+            ->join('kos_listings', 'kos_listings.id', '=', 'kos_rooms.kos_id')
+            ->where('kos_rooms.id', $roomId)
+            ->where('kos_listings.owner_id', $ownerId)
+            ->select('kos_rooms.id')
+            ->first();
+
+        if (! $room) {
+            throw new RuntimeException('Kamar tidak ditemukan atau bukan milik Anda', 403);
+        }
+
+        $displayNameSelect = Schema::hasColumn('users', 'display_name')
+            ? 'u.display_name'
+            : DB::raw("'User' as display_name");
+
+        $rows = DB::table('room_registrations as rr')
+            ->join('users as u', 'u.id', '=', 'rr.user_id')
+            ->where('rr.room_id', $roomId)
+            ->select([
+                'rr.id as registration_id',
+                'rr.status',
+                'rr.start_date',
+                'rr.end_date',
+                'rr.registered_at',
+                'rr.reject_reason',
+                $displayNameSelect,
+                'u.email',
+                'u.phone',
+            ])
+            ->orderBy('rr.registered_at', 'desc')
+            ->get();
+
+        $history = [];
+        foreach ($rows as $row) {
+            $stats = DB::table('payment_history')
+                ->where('registration_id', $row->registration_id)
+                ->where('payment_status', 'paid')
+                ->selectRaw('COUNT(*) as count, SUM(amount) as total')
+                ->first();
+
+            $history[] = [
+                'name' => (string) ($row->display_name ?? 'User'),
+                'email' => (string) ($row->email ?? ''),
+                'phone' => (string) ($row->phone ?? ''),
+                'status' => (string) ($row->status ?? ''),
+                'paymentCount' => (int) ($stats->count ?? 0),
+                'totalPaid' => (int) ($stats->total ?? 0),
+                'startDate' => $row->start_date ? (string) $row->start_date : null,
+                'endDate' => $row->end_date ? (string) $row->end_date : null,
+                'registeredAt' => $row->registered_at ? (string) $row->registered_at : null,
+                'rejectReason' => $row->reject_reason ? (string) $row->reject_reason : null,
+            ];
+        }
+
+        return $history;
+    }
+
+    /**
+     * Get payment history for a room
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function paymentHistory(User $user, string $roomId): array
+    {
+        $ownerId = $this->ownerContext->ownerId($user);
+        $this->ensureTable('payment_history');
+        $this->ensureTable('room_registrations');
+        $this->ensureTable('kos_rooms');
+        $this->ensureTable('kos_listings');
+
+        // Check ownership of room
+        $room = DB::table('kos_rooms')
+            ->join('kos_listings', 'kos_listings.id', '=', 'kos_rooms.kos_id')
+            ->where('kos_rooms.id', $roomId)
+            ->where('kos_listings.owner_id', $ownerId)
+            ->select('kos_rooms.id')
+            ->first();
+
+        if (! $room) {
+            throw new RuntimeException('Kamar tidak ditemukan atau bukan milik Anda', 403);
+        }
+
+        $displayNameSelect = Schema::hasColumn('users', 'display_name')
+            ? 'u.display_name'
+            : DB::raw("'User' as display_name");
+
+        $rows = DB::table('payment_history as ph')
+            ->join('room_registrations as rr', 'rr.id', '=', 'ph.registration_id')
+            ->join('users as u', 'u.id', '=', 'rr.user_id')
+            ->where('rr.room_id', $roomId)
+            ->select([
+                'ph.id',
+                'ph.amount',
+                'ph.period_month',
+                'ph.payment_status',
+                'ph.payment_method',
+                'ph.paid_at',
+                'ph.created_at',
+                $displayNameSelect,
+                'u.email',
+            ])
+            ->orderByRaw('COALESCE(ph.paid_at, ph.created_at) DESC')
+            ->get();
+
+        $history = [];
+        foreach ($rows as $row) {
+            $history[] = [
+                'id' => (int) $row->id,
+                'tenantName' => (string) ($row->display_name ?? 'User'),
+                'tenantEmail' => (string) ($row->email ?? ''),
+                'amount' => (int) ($row->amount ?? 0),
+                'periodMonth' => (string) ($row->period_month ?? ''),
+                'paymentStatus' => (string) ($row->payment_status ?? 'unpaid'),
+                'paymentMethod' => (string) ($row->payment_method ?? ''),
+                'paidAt' => $row->paid_at ? \Carbon\Carbon::parse((string) $row->paid_at)->toDateString() : null,
+                'createdAt' => $row->created_at ? (string) $row->created_at : null,
+            ];
+        }
+
+        return $history;
+    }
 }

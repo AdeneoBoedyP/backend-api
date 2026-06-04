@@ -1,14 +1,15 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\KosController;
+use App\Http\Controllers\Admin\MerchantComplaintController;
 use App\Http\Controllers\Admin\MerchantController;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\OwnerController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\UserController;
+use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/admin/login');
 
@@ -70,6 +71,21 @@ Route::prefix('admin')->group(function () {
         Route::get('/merchants', [MerchantController::class, 'index'])
             ->name('admin.merchants.index');
 
+        Route::get('/merchants/create', [MerchantController::class, 'create'])
+            ->name('admin.merchants.create');
+
+        Route::post('/merchants', [MerchantController::class, 'store'])
+            ->name('admin.merchants.store');
+
+        Route::get('/merchants/{id}/edit', [MerchantController::class, 'edit'])
+            ->name('admin.merchants.edit');
+
+        Route::put('/merchants/{id}', [MerchantController::class, 'update'])
+            ->name('admin.merchants.update');
+
+        Route::delete('/merchants/{id}', [MerchantController::class, 'destroy'])
+            ->name('admin.merchants.destroy');
+
         Route::get('/merchants/catering-categories', [MerchantController::class, 'cateringCategories'])
             ->name('admin.merchants.catering-categories.index');
 
@@ -84,6 +100,11 @@ Route::prefix('admin')->group(function () {
 
         Route::delete('/merchants/catering-categories/{category}', [MerchantController::class, 'destroyCateringCategory'])
             ->name('admin.merchants.catering-categories.destroy');
+
+        Route::get('/pengaduan-merchant', [MerchantComplaintController::class, 'index'])
+            ->name('admin.merchant-complaints.index');
+
+        Route::redirect('/merchant-complaints', '/admin/pengaduan-merchant');
 
         Route::get('/merchants/{id}', [MerchantController::class, 'show'])
             ->name('admin.merchants.show');

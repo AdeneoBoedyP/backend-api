@@ -21,12 +21,25 @@ class OwnerDashboardService
         $ownerId = $this->ownerContext->ownerId($user);
 
         return [
-            'roomSummary' => $this->roomSummary($ownerId),
-            'listingSummary' => $this->listingSummary($ownerId),
-            'tenantSummary' => $this->tenantSummary($ownerId),
-            'revenueSummary' => $this->revenueSummary(),
-            'recentActivities' => $this->recentActivities($ownerId),
-            'dueSoon' => $this->dueSoon(),
+            'statistics' => $this->statistics($ownerId),
+            'revenue' => $this->revenue($ownerId),
+            'activities' => $this->recentActivities($ownerId),
+            'dueSoon' => $this->dueSoon($ownerId),
+        ];
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function statistics(string $ownerId): array
+    {
+        $roomSummary = $this->roomSummary($ownerId);
+
+        return [
+            'total' => $roomSummary['totalRooms'],
+            'occupied' => $roomSummary['occupiedRooms'],
+            'available' => $roomSummary['availableRooms'],
+            'maintenance' => $roomSummary['maintenanceRooms'],
         ];
     }
 
@@ -143,12 +156,51 @@ class OwnerDashboardService
     /**
      * @return array<string, mixed>
      */
-    private function revenueSummary(): array
+    private function revenue(string $ownerId): array
     {
+        $monthlyRevenue = 0;
+        $growth = 'Belum tersedia';
+
+        if (! Schema::hasTable('payment_history') || ! Schema::hasTable('room_registrations') || ! Schema::hasTable('kos_listings')) {
+            return [
+                'monthly' => $monthlyRevenue,
+                'growth' => $growth,
+            ];
+        }
+
+        $now = now();
+        $currentStart = $now->copy()->startOfMonth();
+        $currentEnd = $now->copy()->endOfMonth();
+        $previousStart = $now->copy()->subMonthNoOverflow()->startOfMonth();
+        $previousEnd = $now->copy()->subMonthNoOverflow()->endOfMonth();
+
+        $current = (int) DB::table('payment_history as ph')
+            ->join('room_registrations as rr', 'rr.id', '=', 'ph.registration_id')
+            ->join('kos_listings as k', 'k.id', '=', 'rr.kos_id')
+            ->where('k.owner_id', $ownerId)
+            ->where('ph.payment_status', 'paid')
+            ->whereBetween('ph.paid_at', [$currentStart, $currentEnd])
+            ->sum('ph.amount');
+
+        $previous = (int) DB::table('payment_history as ph')
+            ->join('room_registrations as rr', 'rr.id', '=', 'ph.registration_id')
+            ->join('kos_listings as k', 'k.id', '=', 'rr.kos_id')
+            ->where('k.owner_id', $ownerId)
+            ->where('ph.payment_status', 'paid')
+            ->whereBetween('ph.paid_at', [$previousStart, $previousEnd])
+            ->sum('ph.amount');
+
+        if ($previous <= 0) {
+            $growth = $current > 0 ? '+100% vs bln lalu' : '0% vs bln lalu';
+        } else {
+            $delta = (($current - $previous) / $previous) * 100;
+            $prefix = $delta >= 0 ? '+' : '';
+            $growth = $prefix . number_format($delta, 1, ',', '.') . '% vs bln lalu';
+        }
+
         return [
-            'monthlyRevenue' => 0,
-            'monthlyRevenueLabel' => 'Rp 0',
-            'deltaLabel' => 'Belum tersedia',
+            'monthly' => $current,
+            'growth' => $growth,
         ];
     }
 
@@ -202,11 +254,60 @@ class OwnerDashboardService
     }
 
     /**
-     * @return array<int, mixed>
+     * @return array<int, array<string, mixed>>
      */
-    private function dueSoon(): array
+    private function dueSoon(string $ownerId): array
     {
-        return [];
+        if (! $this->hasTenantTables() || ! Schema::hasTable('payment_history')) {
+            return [];
+        }
+
+        $displayNameSelect = Schema::hasColumn('users', 'display_name')
+            ? 'u.display_name'
+            : DB::raw("'User' as display_name");
+
+        $rows = DB::table('payment_history as ph')
+            ->join('room_registrations as rr', 'rr.id', '=', 'ph.registration_id')
+            ->join('users as u', 'u.id', '=', 'rr.user_id')
+            ->join('kos_rooms as r', 'r.id', '=', 'rr.room_id')
+            ->join('kos_listings as k', 'k.id', '=', 'rr.kos_id')
+            ->where('k.owner_id', $ownerId)
+            ->whereIn('ph.payment_status', ['unpaid', 'overdue'])
+            ->select([
+                'ph.id',
+                'ph.created_at',
+                'ph.payment_status',
+                $displayNameSelect,
+                'r.room_number',
+            ])
+            ->orderBy('ph.created_at', 'asc')
+            ->limit(5)
+            ->get();
+
+        $dueSoonList = [];
+        foreach ($rows as $row) {
+            $createdAt = \Carbon\Carbon::parse($row->created_at);
+            // Let's assume rent is due 7 days after the payment record is created.
+            $dueDate = $createdAt->copy()->addDays(7);
+            $diffInDays = (int) now()->diffInDays($dueDate, false);
+
+            if ($row->payment_status === 'overdue' || $diffInDays < 0) {
+                $inDaysText = 'Jatuh Tempo';
+            } elseif ($diffInDays === 0) {
+                $inDaysText = 'Hari Ini';
+            } else {
+                $inDaysText = $diffInDays . ' hari';
+            }
+
+            $dueSoonList[] = [
+                'id' => (int) $row->id,
+                'name' => (string) ($row->display_name ?? 'User'),
+                'room' => (string) ($row->room_number ?? '-'),
+                'inDays' => $inDaysText,
+            ];
+        }
+
+        return $dueSoonList;
     }
 
     /**
@@ -232,6 +333,12 @@ class OwnerDashboardService
             default => 'Menunggu persetujuan',
         };
 
+        $color = match ($status) {
+            'approved' => '4283182928', // 0xFF4CAF50 (Green)
+            'rejected' => '4294198070', // 0xFFF44336 (Red)
+            default => '4294940672',    // 0xFFFF9800 (Orange)
+        };
+
         return [
             'id' => (string) ($row->id ?? ''),
             'type' => 'tenant',
@@ -240,6 +347,7 @@ class OwnerDashboardService
             'subtitle' => $tenantName . ' - Kamar ' . $room . ' - ' . $kosName . ' - ' . $statusText,
             'time' => $this->relativeTime($createdAt),
             'createdAt' => $createdAt ? (string) $createdAt : null,
+            'color' => $color,
         ];
     }
 

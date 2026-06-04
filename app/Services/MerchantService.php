@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -89,7 +90,7 @@ class MerchantService
             'm.merchant_type',
         ];
 
-        foreach (['phone', 'email', 'address', 'description', 'status', 'image_url', 'latitude', 'longitude'] as $column) {
+        foreach (['phone', 'email', 'address', 'description', 'status', 'image_url', 'photo_url', 'latitude', 'longitude'] as $column) {
             if (Schema::hasColumn('merchants', $column)) {
                 $select[] = "m.{$column}";
             }
@@ -118,34 +119,58 @@ class MerchantService
         $rating = $this->rating($merchant, $reviews);
         $distance = $this->distance($merchant, $latitude, $longitude);
         $openState = $this->openState((string) $merchant->id, $merchant->open_hours ?? $merchant->place_open_hours ?? null);
+        $firstProduct = $products->first();
+        $menuItems = $products->values()->all();
+        $imageUrl = $this->firstFilled(
+            $merchant->image_url ?? null,
+            $merchant->photo_url ?? null,
+            $merchant->place_image_url ?? null,
+            $firstProduct['image_url'] ?? null,
+        );
+        $minPrice = $products->min('price') ?? 0;
+        $priceUnit = $type === 'laundry' ? ($products->firstWhere('unit', '!=', '')['unit'] ?? '/kg') : '';
+        $reviewCount = count($reviews);
 
         return [
             'id' => (string) $merchant->id,
             'place_id' => (string) ($merchant->place_id ?? ''),
+            'placeId' => (string) ($merchant->place_id ?? ''),
             'merchant_id' => (string) $merchant->id,
+            'merchantId' => (string) $merchant->id,
             'type' => $type,
             'name' => $merchant->business_name ?? $merchant->place_name ?? 'Merchant',
             'subtitle' => $this->subtitle($type, $products),
             'address' => $merchant->address ?? $merchant->place_address ?? '',
             'rating' => $rating,
-            'review_count' => count($reviews),
+            'review_count' => $reviewCount,
+            'reviewCount' => $reviewCount,
             'distance_km' => $distance['value'],
-            'image_url' => $merchant->image_url ?? $merchant->place_image_url ?? ($products->first()['image_url'] ?? ''),
+            'distanceKm' => $distance['value'],
+            'image_url' => $imageUrl,
+            'imageUrl' => $imageUrl,
             'status' => $openState['is_open_now'] ? ($merchant->status ?? 'Tersedia') : 'Tutup',
             'tags' => $this->tags($type, $products),
-            'min_price' => $products->min('price') ?? 0,
-            'price_unit' => $type === 'laundry' ? ($products->firstWhere('unit', '!=', '')['unit'] ?? '/kg') : '',
+            'min_price' => $minPrice,
+            'minPrice' => $minPrice,
+            'price_unit' => $priceUnit,
+            'priceUnit' => $priceUnit,
             'eta' => $distance['eta'],
             'open_hours' => $openState['open_hours'],
+            'openHours' => $openState['open_hours'],
             'open_time' => $openState['open_time'],
+            'openTime' => $openState['open_time'],
             'close_time' => $openState['close_time'],
+            'closeTime' => $openState['close_time'],
             'is_open_now' => $openState['is_open_now'],
+            'isOpenNow' => $openState['is_open_now'],
             'description' => $merchant->description ?? $this->description($type),
             'phone' => $merchant->phone ?? '',
             'email' => $merchant->email ?? '',
-            'menu_items' => $products->values()->all(),
+            'menu_items' => $menuItems,
+            'menuItems' => $menuItems,
             'reviews' => $reviews,
             'has_distance_estimate' => $distance['estimated'],
+            'hasDistanceEstimate' => $distance['estimated'],
         ];
     }
 
@@ -163,7 +188,9 @@ class MerchantService
 
         if (Schema::hasColumn('products', 'service_type')) {
             $query->where(function ($query) use ($type): void {
-                $query->where('products.service_type', $type)->orWhereNull('products.service_type');
+                $query->where('products.service_type', $type)
+                    ->orWhereNull('products.service_type')
+                    ->orWhere('products.service_type', '');
             });
         }
 
@@ -175,18 +202,7 @@ class MerchantService
             ->select($this->productSelect())
             ->orderBy('products.nama_produk')
             ->get()
-            ->map(fn (object $product): array => [
-                'id' => (string) $product->id,
-                'name' => $product->nama_produk ?? '',
-                'description' => $product->deskripsi ?? '',
-                'price' => (float) ($product->harga ?? 0),
-                'image_url' => $product->image_url ?? '',
-                'category' => $product->category_name ?? $product->category ?? '',
-                'unit' => $type === 'laundry' ? ($product->satuan ?? $product->unit ?? '/kg') : '',
-                'price_20_days' => isset($product->price_20_days) ? (float) $product->price_20_days : null,
-                'price_30_days' => (float) ($product->harga ?? 0),
-                'package_delivery_type' => $product->package_delivery_type ?? null,
-            ]);
+            ->map(fn (object $product): array => $this->productPayload($product, $merchantId, $type));
     }
 
     /**
@@ -194,9 +210,23 @@ class MerchantService
      */
     private function productSelect(): array
     {
-        $select = ['products.id', 'products.nama_produk', 'products.deskripsi', 'products.harga'];
+        $select = ['products.id', 'products.merchant_id', 'products.nama_produk', 'products.deskripsi', 'products.harga'];
 
-        foreach (['image_url', 'category', 'satuan', 'unit', 'price_20_days', 'package_delivery_type'] as $column) {
+        foreach ([
+            'image_url',
+            'category',
+            'satuan',
+            'unit',
+            'price_20_days',
+            'package_delivery_type',
+            'pricing_type',
+            'duration_value',
+            'duration_unit',
+            'meal_delivery_count',
+            'delivery_time_1',
+            'delivery_time_2',
+            'service_type',
+        ] as $column) {
             if (Schema::hasColumn('products', $column)) {
                 $select[] = "products.{$column}";
             }
@@ -207,6 +237,101 @@ class MerchantService
         }
 
         return $select;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function productPayload(object $product, string $merchantId, string $type): array
+    {
+        $imageUrl = (string) ($product->image_url ?? '');
+        $price = (float) ($product->harga ?? 0);
+        $price20Days = isset($product->price_20_days) ? (float) $product->price_20_days : null;
+        $packageDeliveryType = $product->package_delivery_type ?? null;
+        $pricingType = (string) ($product->pricing_type ?? ($type === 'laundry' ? 'per_kg' : 'package'));
+        $unit = $type === 'laundry' ? (string) ($product->satuan ?? $product->unit ?? '/kg') : (string) ($product->unit ?? '');
+        $pricingTypeLabel = $this->pricingTypeLabel($pricingType, $type, $unit);
+        $durationLabel = $this->durationLabel($product);
+        $mealDeliveryCount = (int) ($product->meal_delivery_count ?? 1);
+        $deliveryTime1 = (string) ($product->delivery_time_1 ?? '07:00');
+        $deliveryTime2 = $product->delivery_time_2 ?? null;
+
+        return [
+            'id' => (string) $product->id,
+            'merchant_id' => (string) ($product->merchant_id ?? $merchantId),
+            'merchantId' => (string) ($product->merchant_id ?? $merchantId),
+            'merchant_type' => $type,
+            'merchantType' => $type,
+            'name' => $product->nama_produk ?? '',
+            'description' => $product->deskripsi ?? '',
+            'price' => $price,
+            'image_url' => $imageUrl,
+            'imageUrl' => $imageUrl,
+            'category' => $product->category_name ?? $product->category ?? '',
+            'unit' => $unit,
+            'price_20_days' => $price20Days,
+            'price20Days' => $price20Days,
+            'price_30_days' => $price,
+            'price30Days' => $price,
+            'package_delivery_type' => $packageDeliveryType,
+            'packageDeliveryType' => $packageDeliveryType,
+            'meal_delivery_count' => max(1, $mealDeliveryCount),
+            'mealDeliveryCount' => max(1, $mealDeliveryCount),
+            'delivery_time_1' => $deliveryTime1,
+            'deliveryTime1' => $deliveryTime1,
+            'delivery_time_2' => $deliveryTime2,
+            'deliveryTime2' => $deliveryTime2,
+            'pricing_type' => $pricingType,
+            'pricingType' => $pricingType,
+            'pricing_type_label' => $pricingTypeLabel,
+            'pricingTypeLabel' => $pricingTypeLabel,
+            'duration_label' => $durationLabel,
+            'durationLabel' => $durationLabel,
+            'addons' => [],
+        ];
+    }
+
+    private function pricingTypeLabel(string $pricingType, string $merchantType, string $unit): string
+    {
+        $normalized = strtolower(trim($pricingType));
+
+        return match ($normalized) {
+            'per_kg', 'perkg', 'kg' => 'Per Kg',
+            'per_item', 'item', 'piece' => 'Per Item',
+            'flat', 'fixed' => 'Flat',
+            'package', 'paket' => 'Paket',
+            default => $merchantType === 'laundry' && str_contains(strtolower($unit), 'kg')
+                ? 'Per Kg'
+                : ucwords(str_replace('_', ' ', $normalized ?: ($merchantType === 'laundry' ? 'per kg' : 'paket'))),
+        };
+    }
+
+    private function firstFilled(mixed ...$values): string
+    {
+        foreach ($values as $value) {
+            $text = trim((string) ($value ?? ''));
+            if ($text !== '') {
+                return $text;
+            }
+        }
+
+        return '';
+    }
+
+    private function durationLabel(object $product): string
+    {
+        $value = (int) ($product->duration_value ?? 0);
+        if ($value <= 0) {
+            return '';
+        }
+
+        $unit = strtolower((string) ($product->duration_unit ?? 'day'));
+
+        return match ($unit) {
+            'hour', 'hours', 'jam' => "{$value} jam",
+            'minute', 'minutes', 'menit' => "{$value} menit",
+            default => "{$value} hari",
+        };
     }
 
     /**
@@ -247,7 +372,7 @@ class MerchantService
                 'reviewer' => $review->display_name ?? 'User',
                 'rating' => (float) $review->rating,
                 'comment' => $review->comment ?? '',
-                'time_label' => $review->created_at ? \Carbon\Carbon::parse($review->created_at)->diffForHumans() : '',
+                'time_label' => $review->created_at ? Carbon::parse($review->created_at)->diffForHumans() : '',
                 'created_at' => $review->created_at,
                 'updated_at' => $review->updated_at,
                 'deleted_at' => '',
@@ -313,7 +438,7 @@ class MerchantService
         $minutes = max(10, (int) ceil(($distanceKm / 20) * 60));
         $rounded = (int) ceil($minutes / 5) * 5;
 
-        return "{$rounded}-" . ($rounded + 10) . ' mnt';
+        return "{$rounded}-".($rounded + 10).' mnt';
     }
 
     /**

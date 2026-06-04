@@ -65,8 +65,11 @@
         ];
     @endphp
 
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3 mb-4">
         <h2 class="mb-0">Dashboard Admin</h2>
+        <a href="{{ route('admin.merchant-complaints.index') }}" class="btn btn-outline-danger rounded-pill px-4">
+            <i class="bi bi-exclamation-octagon me-1"></i> Pengaduan Merchant
+        </a>
     </div>
 
     <div class="row g-3 mb-4">
@@ -706,5 +709,4 @@
 </div>
 
 @endsection
-
 

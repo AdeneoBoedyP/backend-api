@@ -335,4 +335,99 @@ class MerchantService
             throw new RuntimeException('Tabel kategori paket catering belum tersedia.', 500);
         }
     }
+
+    public function createMerchant(array $data): void
+    {
+        DB::transaction(function () use ($data) {
+            $userId = (string) Str::uuid();
+            
+            DB::table('users')->insert([
+                'id' => $userId,
+                'email' => $data['email'],
+                'password' => bcrypt($data['password']),
+                'display_name' => $data['display_name'],
+                'phone' => $data['phone'] ?? null,
+                'phone_verified' => 0,
+                'role' => 'merchant',
+                'merchant_type' => $data['merchant_type'],
+                'owner_verification_status' => 'draft',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $merchantId = (string) Str::uuid();
+            $merchantCode = 'M-' . strtoupper(substr(str_replace('-', '', $merchantId), 0, 8));
+
+            DB::table('merchants')->insert([
+                'id' => $merchantId,
+                'user_id' => $userId,
+                'business_name' => $data['business_name'],
+                'merchant_type' => $data['merchant_type'],
+                'phone' => $data['phone'] ?? null,
+                'address' => $data['address'] ?? null,
+                'description' => $data['description'] ?? null,
+                'latitude' => $data['latitude'] ?? null,
+                'longitude' => $data['longitude'] ?? null,
+                'open_time' => $data['open_time'] ?? '08:00',
+                'close_time' => $data['close_time'] ?? '21:00',
+                'merchant_code' => $merchantCode,
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+    }
+
+    public function updateMerchant(string $id, array $data): void
+    {
+        $merchant = DB::table('merchants')->where('id', $id)->first();
+        if (!$merchant) {
+            throw new RuntimeException('Merchant tidak ditemukan.', 404);
+        }
+
+        DB::transaction(function () use ($merchant, $id, $data) {
+            $userUpdate = [
+                'email' => $data['email'],
+                'display_name' => $data['display_name'],
+                'phone' => $data['phone'] ?? null,
+                'merchant_type' => $data['merchant_type'],
+                'updated_at' => now(),
+            ];
+
+            if (!empty($data['password'])) {
+                $userUpdate['password'] = bcrypt($data['password']);
+            }
+
+            DB::table('users')->where('id', $merchant->user_id)->update($userUpdate);
+
+            DB::table('merchants')->where('id', $id)->update([
+                'business_name' => $data['business_name'],
+                'merchant_type' => $data['merchant_type'],
+                'phone' => $data['phone'] ?? null,
+                'address' => $data['address'] ?? null,
+                'description' => $data['description'] ?? null,
+                'latitude' => $data['latitude'] ?? null,
+                'longitude' => $data['longitude'] ?? null,
+                'open_time' => $data['open_time'] ?? '08:00',
+                'close_time' => $data['close_time'] ?? '21:00',
+                'status' => $data['status'] ?? 'active',
+                'updated_at' => now(),
+            ]);
+        });
+    }
+
+    public function deleteMerchant(string $id): bool
+    {
+        $merchant = DB::table('merchants')->where('id', $id)->first();
+        if (!$merchant) {
+            return false;
+        }
+
+        DB::transaction(function () use ($merchant, $id) {
+            DB::table('merchants')->where('id', $id)->delete();
+            DB::table('users')->where('id', $merchant->user_id)->delete();
+        });
+
+        return true;
+    }
 }

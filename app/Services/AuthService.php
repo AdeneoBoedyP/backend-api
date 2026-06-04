@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class AuthService
 {
@@ -42,10 +43,16 @@ class AuthService
     {
         $user = User::where('email', $credentials['email'])->first();
 
-        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+        if (! $user || ! $this->passwordMatches((string) $credentials['password'], (string) $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['The provided credentials are incorrect.'],
             ]);
+        }
+
+        if (Hash::needsRehash((string) $user->password)) {
+            $user->forceFill([
+                'password' => Hash::make((string) $credentials['password']),
+            ])->save();
         }
 
         return [
@@ -96,5 +103,41 @@ class AuthService
     private function createToken(User $user, ?string $deviceName): string
     {
         return $user->createToken($deviceName ?: 'flutter-mobile')->plainTextToken;
+    }
+
+    private function passwordMatches(string $plainPassword, string $storedPassword): bool
+    {
+        $storedPassword = trim($storedPassword);
+
+        if ($storedPassword === '') {
+            return false;
+        }
+
+        try {
+            if (Hash::check($plainPassword, $storedPassword)) {
+                return true;
+            }
+        } catch (RuntimeException) {
+            // Some imported databases still contain legacy non-bcrypt hashes.
+        }
+
+        if (hash_equals($storedPassword, $plainPassword)) {
+            return true;
+        }
+
+        $legacyHashes = [
+            md5($plainPassword),
+            sha1($plainPassword),
+            hash('sha256', $plainPassword),
+        ];
+        $normalizedStoredPassword = strtolower($storedPassword);
+
+        foreach ($legacyHashes as $legacyHash) {
+            if (hash_equals($normalizedStoredPassword, strtolower($legacyHash))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
